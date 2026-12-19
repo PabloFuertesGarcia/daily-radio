@@ -33,7 +33,7 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
 4. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
    y las fuentes en `fuentes.md`. Respeta longitudes, números en letra y el cierre según el modo.
-5. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver paso 4).
+5. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver la sección 4 · Si algo falla).
 
 ## 2 · Novedades musicales (lo haces tú)
 
