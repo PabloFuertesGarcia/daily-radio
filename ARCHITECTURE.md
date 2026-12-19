@@ -1,0 +1,97 @@
+# Arquitectura
+
+## Flujo diario
+
+```
+05:45  Tarea programada L-V (Claude, sesión nueva cada día; lista hacia las 06:15)
+  │  clona daily-radio (público) + daily-radio-data (privado)
+  │  lee RUNBOOK.md, perfil.yaml, DECISIONES.md
+  │
+  ├─ [criterio]  busca y redacta noticias   → data/noticias/FECHA/bloque-N.txt + fuentes.md
+  ├─ [criterio]  busca novedades musicales  → data/novedades/FECHA.json
+  │
+  └─ [código]    radio.py construir
+        preparar      voz davefx (HF, huella sha256) + música de fondo (determinista) → .cache/
+        favoritas     issues "Favoritas" del repo privado → favoritas.json (y las cierra)
+        novedades     verifica en YouTube (oEmbed) → añade a canciones.json
+        seleccionar   plantilla + pesos + historial + favoritas → .build/plan.json
+                      verifica cada vídeo y sustituye los caídos
+        noticias      guiones → voz → base musical → -14 LUFS → audio/noticias-N.mp3
+        montar        → sesion.json
+        validar       formato, audios, volumen, duración
+        cifrar        sesion.json + mp3 → sesion.enc + audio/*.bin (AES-256-GCM); borra lo legible
+  │
+  ├─ registrar      historial.json + ejecuciones.jsonl
+  ├─ git push       público (web) y privado (datos)
+  └─ aviso          mensaje a Pablo (notificación)
+
+GitHub Pages sirve la web ~1 min después del push.
+```
+
+## Por qué así
+
+- **Sin memoria de chat.** Todo lo decidido vive en ficheros versionados. Una sesión nueva lee y ejecuta.
+- **Dos repositorios.** El público solo puede tener lo que se publica en la web y el código. Lo
+  personal (gustos, listas, historial, favoritas) va en el privado. GitHub Pages gratis exige repo público.
+- **Código para lo repetible, criterio para lo que no.** La selección de canciones es determinista
+  (semilla = fecha): el mismo día con los mismos datos da la misma sesión, y se puede probar.
+- **Validar antes de publicar.** Si algo falla, la web sigue con la sesión anterior; nunca queda rota.
+- **Degradación ordenada.** Sin noticias → solo música. Sin YouTube → no se publica y se avisa.
+
+## Privacidad de la web
+
+GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado va cifrado:
+
+- Clave AES-256 aleatoria en `daily-radio-data/clave.txt`. La tarea cifra con ella (`src/cifrado.py`).
+- Cada archivo: 12 bytes de IV + texto cifrado con etiqueta GCM (formato de WebCrypto).
+- Pablo entra con `https://pablofuertesgarcia.github.io/daily-radio/#k=CLAVE`. El fragmento `#…` no
+  se envía al servidor; la página guarda la clave en `localStorage` y la quita de la barra de direcciones.
+- Sin clave: pantalla de candado. Clave incorrecta: se borra y vuelve el candado.
+- Lo que sí es visible: el código, la documentación y el tamaño/fecha de los archivos.
+- Rotar la clave: ver MANTENIMIENTO.md.
+
+## Datos (repo privado `daily-radio-data`)
+
+| Fichero | Quién lo escribe | Contenido |
+|---|---|---|
+| `perfil.yaml` | Pablo / Claude cuando Pablo lo pide | Calendario, pesos por género, artistas clave, plantillas, temas de noticias |
+| `DECISIONES.md` | Claude al cambiar algo | Qué se decidió, cuándo y por qué |
+| `canciones.json` | análisis inicial + `novedades` + `mantenimiento` | Bolsa: id, título, artistas, género, listas, fecha, estado en YouTube |
+| `historial.json` | `registrar` | Qué sonó cada día (para no repetir en 30 días y para el informe) |
+| `favoritas.json` | `favoritas` | Canciones y artistas marcados con ♡ |
+| `pronunciacion.yaml` | cualquiera | Correcciones de pronunciación para la voz |
+| `clave.txt` | se crea una vez | Clave AES-256 (base64url) con la que se cifra lo publicado |
+| `ENLACE.md` | se crea una vez | Enlace personal de Pablo con la clave |
+| `noticias/` | tarea diaria | Guiones y fuentes de cada día + `GUIA.md` |
+| `novedades/` | tarea diaria | Novedades propuestas cada día |
+| `ejecuciones.jsonl` | `registrar` | Una línea por ejecución: estado y nota |
+| `informes/` | `mantenimiento` | Informe mensual |
+
+## Formato de `sesion.json` (antes de cifrar)
+
+```json
+{"fecha": "2026-12-21", "modo": "gimnasio", "titulo": "Sesión del lunes 21 de diciembre",
+ "items": [
+   {"tipo": "noticias", "src": "audio/noticias-1.mp3", "titulo": "Lo esencial"},
+   {"tipo": "cancion", "id": "<11 caracteres>", "alt": "<id de reserva>", "titulo": "…", "artista": "…", "nota": "Calentamiento"}
+ ]}
+```
+
+La web reproduce en orden; si un vídeo falla prueba `alt` y si no, salta. Si falta `titulo`, lo lee de YouTube al sonar.
+
+## Géneros
+
+Claves usadas en `canciones.json` y `perfil.yaml`: `tech_house`, `melodico`, `afro`, `techno`, `dnb`,
+`trance`, `lofi`, `reggaeton`, `rap_es`, `pop_es`, `hiphop`, `folk_indie`, `sin_clasificar`.
+La clasificación inicial se hizo por artista (diccionario manual de ~300 artistas) y, si no, por la
+lista donde estaba la canción.
+
+## Dependencias externas y riesgos
+
+| Dependencia | Si cambia o falla |
+|---|---|
+| YouTube (reproductor incrustado y oEmbed) | Vídeos caídos se sustituyen solos; si YouTube bloquea incrustar en general, habría que cambiar de reproductor |
+| GitHub Pages | Alojamiento de la web; alternativa: cualquier hosting estático |
+| Hugging Face (voz) | Sin voz → sesión solo con música; la huella sha256 evita usar un modelo alterado |
+| Tareas programadas de Claude | Sin ellas, se puede ejecutar a mano con el RUNBOOK |
+| Dominios permitidos del espacio de trabajo | Si se quitan, la tarea avisa de qué dominio falta |

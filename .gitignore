@@ -1,0 +1,6 @@
+.cache/
+.build/
+__pycache__/
+# Nunca publicar sin cifrar
+sesion.json
+audio/*.mp3

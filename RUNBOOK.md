@@ -1,0 +1,107 @@
+# RUNBOOK · Ejecución diaria de Radio Gym
+
+Este es el manual que sigue la tarea programada cada mañana. Está escrito para que **cualquier
+sesión de Claude, sin contexto previo**, pueda producir y publicar la sesión del día. Si algo de este
+documento contradice lo que "recuerdas", manda este documento.
+
+> Principio: el código decide lo que se puede decidir con reglas (canciones, audio, validación).
+> Tú solo aportas criterio donde hace falta: **escribir las noticias** y **encontrar novedades**.
+
+## 0 · Preparación (2 min)
+
+```bash
+cd /home/claude   # o tu carpeta de trabajo
+git clone --depth 1 https://github.com/PabloFuertesGarcia/daily-radio
+git clone --depth 1 https://github.com/PabloFuertesGarcia/daily-radio-data
+cd daily-radio
+pip install --break-system-packages -q -r requirements.txt
+python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasio | camino | nada
+```
+
+- Si `modo` es **nada**, registra (`registrar --estado ok --nota "día libre"`), haz commit del repo de datos y termina.
+- Fecha de trabajo: la de hoy en Madrid. Todos los comandos aceptan `--fecha AAAA-MM-DD`.
+- Lee `../daily-radio-data/perfil.yaml` y `../daily-radio-data/DECISIONES.md` (5 min). Ahí están los gustos y las reglas.
+
+## 1 · Noticias (lo haces tú)
+
+1. Lee `../daily-radio-data/noticias/GUIA.md`. Es obligatoria.
+2. Busca en la web las noticias de los temas de `perfil.yaml → noticias.bloques` (últimas 24–48 h).
+   Usa búsquedas separadas por tema. Verifica cada dato en una fuente fiable.
+3. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
+   y las fuentes en `fuentes.md`. Respeta longitudes, números en letra y el cierre según el modo.
+4. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver paso 4).
+
+## 2 · Novedades musicales (lo haces tú)
+
+Objetivo: `perfil.yaml → novedades.por_sesion` canciones publicadas en los últimos
+`antiguedad_max_dias` días que encajen con el perfil.
+
+1. Busca lanzamientos recientes de `artistas_semilla` y de los sellos de `buscar_en`
+   (p. ej. "CamelPhat new single", "Anjunadeep new release", "HUGEL new single").
+2. Para cada candidata, encuentra el vídeo de YouTube **oficial** (preferible el canal "Artista - Topic"
+   o el del sello). Búscalo con `site:youtube.com` y copia el código de 11 caracteres de la URL.
+3. Asigna su género con las claves de `generos_gimnasio` (tech_house, melodico, afro, techno, dnb).
+4. Escribe `../daily-radio-data/novedades/FECHA.json`:
+
+```json
+[{"id": "rg6S_mbobuU", "titulo": "Faded", "artista": "HUGEL, A Boogie Wit da Hoodie, Gatano",
+  "genero": "afro", "nota": "Novedad · 11 dic", "motivo": "artista clave, publicada el 11-12"}]
+```
+
+- `nota` es la etiqueta que ve Pablo (corta). No repitas novedades ya usadas: búscalas en `novedades/`.
+- Si no encuentras nada que encaje, escribe `[]`. Los huecos se rellenan con su biblioteca.
+
+## 3 · Construir (automático)
+
+```bash
+python3 src/radio.py construir --data ../daily-radio-data
+python3 -m unittest discover -s tests
+```
+
+`construir` hace, en orden: descargar la voz y generar la música (caché), leer favoritas (issues),
+verificar novedades en YouTube y añadirlas a la bolsa, elegir canciones y verificar que se pueden
+reproducir (sustituye las caídas), generar los bloques de noticias, escribir `sesion.json`, validar
+(formato, audios presentes, volumen entre -16,5 y -11,5 LUFS, duraciones) y **cifrar**: en la
+carpeta web solo quedan `sesion.enc` y `audio/*.bin`. La copia legible queda en `.build/publicada/`.
+
+> **La web es pública: nunca publiques `sesion.json` ni MP3 sin cifrar.** `.gitignore` los bloquea y
+> una prueba lo comprueba. La clave está en `daily-radio-data/clave.txt`; no la copies a ningún otro sitio.
+
+**No publiques nada si `construir` o las pruebas fallan.**
+
+## 4 · Si algo falla
+
+| Fallo | Qué hacer |
+|---|---|
+| Faltan guiones o no hay noticias fiables | `construir --sin-noticias-ok` → sesión solo con música. Estado `parcial`. |
+| Error al generar la voz (Hugging Face caído o bloqueado) | Igual: `--sin-noticias-ok`. Estado `parcial`. |
+| YouTube no responde (red) | Reintenta una vez a los 2 min. Si sigue, no publiques. Estado `fallo`. |
+| Falla la validación | Lee el error, corrige si es evidente (p. ej. un guion vacío) y repite. Si no, no publiques. Estado `fallo`. |
+| Cualquier otra cosa | No publiques. La web sigue con la sesión anterior. Estado `fallo` con la nota del error. |
+
+En los dominios permitidos deben estar: `huggingface.co`, `*.hf.co` y `www.youtube.com`.
+Si falta `clave.txt` en el repo de datos, no publiques (la web quedaría ilegible para Pablo): estado
+`fallo` y avisa.
+
+## 5 · Publicar y registrar
+
+```bash
+python3 src/radio.py registrar --data ../daily-radio-data --estado ok      # o parcial / fallo, con --nota
+# Repo público (solo si hay sesión válida):
+git add -A sesion.enc audio/ && git commit -m "Sesión AAAA-MM-DD" && git -c push.negotiate=true push
+# Repo de datos (siempre):
+cd ../daily-radio-data && git add -A && git commit -m "Ejecución AAAA-MM-DD" && git -c push.negotiate=true push
+```
+
+Usa como autor `-c user.name="Radio Gym" -c user.email="noreply@anthropic.com"`.
+
+## 6 · Avisar a Pablo
+
+Envía un mensaje corto (llega como notificación):
+
+- **ok:** "Radio Gym lista · 9 canciones (2 novedades: X, Y) · noticias: titular 1, titular 2." + enlace
+  https://pablofuertesgarcia.github.io/daily-radio/
+- **parcial / fallo:** qué falló, qué ha quedado publicado y si hace falta que haga algo
+  (p. ej. permitir un dominio).
+
+No incluyas detalles técnicos innecesarios. Una o dos frases.

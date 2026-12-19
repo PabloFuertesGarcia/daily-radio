@@ -1,0 +1,116 @@
+"""Pruebas rápidas sin red. Ejecutar: python3 -m unittest discover -s tests -v"""
+import datetime as dt
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+import seleccion  # noqa: E402
+from radio import contexto_bloques, modo_del_dia, validar_sesion  # noqa: E402
+
+PERFIL = {
+    'dias_gimnasio': ['lunes', 'miercoles', 'viernes'], 'dias_camino': ['martes', 'jueves'],
+    'generos_gimnasio': {'tech_house': 0.5, 'melodico': 0.5},
+    'artistas_clave': ['CamelPhat'], 'listas_activas': [], 'no_repetir_dias': 30,
+    'plantillas': {'gimnasio': [
+        {'tipo': 'noticias', 'bloque': 1, 'titulo': 'A'},
+        {'tipo': 'cancion', 'generos': ['melodico']},
+        {'tipo': 'novedad', 'generos': ['tech_house']},
+        {'tipo': 'cancion', 'generos': ['tech_house']},
+        {'tipo': 'cancion', 'generos': ['tech_house', 'melodico']},
+    ]},
+}
+
+
+def pool():
+    canciones = []
+    for g in ('tech_house', 'melodico', 'lofi'):
+        for k in range(20):
+            canciones.append({'id': f'{g[:4]}{k:07d}', 'titulo': f'{g} {k}', 'artistas': [f'{g}-art{k}'],
+                              'genero': g, 'listas': [], 'añadida': '2026-01-01', 'estado': 200})
+    return {'canciones': canciones}
+
+
+class Pruebas(unittest.TestCase):
+    def test_modo(self):
+        self.assertEqual(modo_del_dia(PERFIL, dt.date(2026, 12, 21)), 'gimnasio')  # lunes
+        self.assertEqual(modo_del_dia(PERFIL, dt.date(2026, 12, 22)), 'camino')    # martes
+        self.assertEqual(modo_del_dia(PERFIL, dt.date(2026, 12, 20)), 'nada')      # domingo
+
+    def test_seleccion_respeta_reglas(self):
+        plan = seleccion.seleccionar(PERFIL, pool(), {'sesiones': []}, [], dt.date(2026, 12, 21), 'gimnasio')
+        canciones = [p for p in plan if p['tipo'] == 'cancion']
+        self.assertEqual(len(canciones), 4)
+        self.assertTrue(all(p['genero'] in PERFIL['generos_gimnasio'] for p in canciones))
+        artistas = [p['artista'] for p in canciones]
+        self.assertEqual(len(artistas), len(set(artistas)))
+        self.assertEqual(plan[1]['genero'], 'melodico')
+
+    def test_determinista(self):
+        a = seleccion.seleccionar(PERFIL, pool(), {'sesiones': []}, [], dt.date(2026, 12, 21), 'gimnasio')
+        b = seleccion.seleccionar(PERFIL, pool(), {'sesiones': []}, [], dt.date(2026, 12, 21), 'gimnasio')
+        self.assertEqual(a, b)
+
+    def test_no_repite_recientes(self):
+        p = pool()
+        hist = {'sesiones': [{'fecha': '2026-12-20', 'canciones': [{'id': c['id'], 'genero': c['genero']}
+                                                                   for c in p['canciones'][:19]]}]}
+        plan = seleccion.seleccionar(PERFIL, p, hist, [], dt.date(2026, 12, 21), 'gimnasio')
+        usados = {c['id'] for c in p['canciones'][:19]}
+        self.assertFalse(any(x.get('id') in usados for x in plan))
+
+    def test_novedad_entra(self):
+        nov = [{'id': 'NOVEDAD0001', 'titulo': 'Nueva', 'artistas': ['X'], 'genero': 'tech_house'}]
+        plan = seleccion.seleccionar(PERFIL, pool(), {'sesiones': []}, nov, dt.date(2026, 12, 21), 'gimnasio')
+        self.assertEqual(plan[2]['id'], 'NOVEDAD0001')
+
+    def test_contexto_bloques(self):
+        N, C = {'tipo': 'noticias'}, {'tipo': 'cancion'}
+        # gimnasio: abre con noticias; los demás bloques vienen tras una canción → sin sintonía
+        self.assertEqual(contexto_bloques([N, C, N, C, N, C]), [
+            {'entrada': 'sintonia', 'salida': 'cortinilla'}, {'entrada': 'nada', 'salida': 'cortinilla'},
+            {'entrada': 'nada', 'salida': 'cortinilla'}])
+        # camino: bloques seguidos → sin música entre ellos; cierre si es lo último
+        self.assertEqual(contexto_bloques([N, N, N]), [
+            {'entrada': 'sintonia', 'salida': 'nada'}, {'entrada': 'nada', 'salida': 'nada'},
+            {'entrada': 'nada', 'salida': 'cierre'}])
+
+    def test_limpiar_titulo(self):
+        self.assertEqual(seleccion.limpiar_titulo('CamelPhat - Hope (Official Video)', ['CamelPhat']), 'Hope')
+
+    def test_cifrado_ida_y_vuelta(self):
+        import cifrado
+        k = cifrado.de_b64url(cifrado.nueva_clave())
+        datos = 'sesión ñ ✓'.encode()
+        blob = cifrado.cifrar(k, datos)
+        self.assertNotIn(datos, blob)
+        self.assertEqual(cifrado.descifrar(k, blob), datos)
+
+    def test_no_se_publica_nada_sin_cifrar(self):
+        raiz = os.path.join(os.path.dirname(__file__), '..')
+        self.assertFalse(os.path.exists(os.path.join(raiz, 'sesion.json')), 'sesion.json sin cifrar en la web')
+        audio = os.path.join(raiz, 'audio')
+        self.assertFalse([f for f in os.listdir(audio) if f.endswith('.mp3')] if os.path.isdir(audio) else [])
+
+    def test_sesion_publicada_es_valida(self):
+        """Descifra la sesión publicada (si hay clave a mano) y comprueba su formato."""
+        import json, tempfile, cifrado
+        raiz = os.path.join(os.path.dirname(__file__), '..')
+        clave = os.path.join(raiz, '..', 'daily-radio-data', 'clave.txt')
+        enc = os.path.join(raiz, 'sesion.enc')
+        if not (os.path.exists(clave) and os.path.exists(enc)):
+            self.skipTest('sin clave o sin sesión publicada')
+        sesion = json.loads(cifrado.descifrar(cifrado.leer_clave(clave), open(enc, 'rb').read()))
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, 'sesion.json')
+            json.dump(sesion, open(ruta, 'w', encoding='utf-8'))
+            os.makedirs(os.path.join(tmp, 'audio'))
+            for it in sesion['items']:
+                if it['tipo'] == 'noticias':
+                    self.assertTrue(os.path.exists(os.path.join(raiz, it['src'])), it['src'])
+                    open(os.path.join(tmp, it['src']), 'wb').close()
+            self.assertEqual(validar_sesion(ruta, comprobar_audio=False), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

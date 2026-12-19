@@ -1,0 +1,37 @@
+# Cambios
+
+## 1.3.0 · 2026-12-19
+- Acceso privado: la sesión y los audios se publican cifrados (AES-256-GCM, `src/cifrado.py`,
+  subcomando `cifrar`, incluido en `construir`). La web pide el enlace personal (`#k=CLAVE`) y descifra
+  con WebCrypto; sin clave muestra un candado.
+- `.gitignore` y una prueba impiden publicar `sesion.json` o MP3 sin cifrar.
+
+## 1.2.0 · 2026-12-19
+- Estilo de voz configurable en `perfil.yaml → voz` (velocidad, expresividad, tono, procesado de radio).
+- Música de los bloques según contexto (`contexto_bloques`): sintonía solo si las noticias abren la
+  sesión; tras una canción la voz entra directa; cortinilla, cierre o nada a la salida.
+
+## 1.1.0 · 2026-12-19
+- Web rediseñada: dial de la sesión (barras por energía, aguja de progreso, tocar para saltar), barra de
+  tiempo, anterior/pausa/siguiente grandes, «Después: …», lista plegable, pantalla final con resumen.
+- Fundidos: entrada de 3 s y salida de 5 s en canciones; canción → noticias se solapan 2,5 s;
+  el final del bloque de noticias enlaza con la canción.
+- Instalable en la pantalla de inicio (manifest + iconos). Vibración al marcar ♡.
+- Paleta «madrugada en Madrid» (índigo y sol) y tipografías Syne + Atkinson Hyperlegible.
+
+## 1.0.0 · 2026-12-19
+- Tareas programadas: diaria L-V a las 05:45 (Madrid) y revisión mensual el día 1 a las 10:41.
+- Sistema estructurado: código en `src/`, datos en repo privado, RUNBOOK y MANTENIMIENTO.
+- Selección de canciones por plantilla, pesos por género, historial (30 días sin repetir), artistas
+  clave, listas activas y favoritas. Determinista por fecha.
+- Verificación de vídeos con oEmbed y sustitución automática de los caídos.
+- Favoritas: botón en la web → issue en el repo privado → `radio.py favoritas`.
+- Diccionario de pronunciación para la voz.
+- Modos: gimnasio (L-X-V), camino (M-J), nada (fin de semana).
+- Pruebas automáticas (`tests/`).
+
+## 0.3 · 2026-12-19
+- Música de fondo nueva estilo house melódico; volumen igualado a -14 LUFS; retomar sesión; botón ♡.
+
+## 0.1 · 2026-12-19
+- Primer prototipo: reproductor web con YouTube + bloques de noticias con voz davefx.

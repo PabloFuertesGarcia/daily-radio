@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio Gym</title>
+<meta name="theme-color" content="#1b1f4b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Madrugada en Madrid: cielo índigo antes del amanecer, el sol y las farolas como acento. */
+:root{
+  --cielo:#1b1f4b; --capa:#262b63; --linea:#3a4085;
+  --tinta:#f3f1ff; --suave:#b3b6e0;
+  --sol:#ffc14d; --voz:#7fd8e8; --corazon:#ff5c8a;
+}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--cielo)}
+body{margin:0;color:var(--tinta);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;
+  background:radial-gradient(120% 60% at 50% 0%,#2a2f6e 0%,var(--cielo) 60%) fixed;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:18px 18px 56px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid var(--sol);outline-offset:3px;border-radius:10px}
+button[hidden],[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Cabecera */
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+h1{font:800 26px/1 Syne,sans-serif;margin:0;letter-spacing:-.01em}
+#fecha{color:var(--suave);font-size:15px;text-align:right}
+
+/* Dial: la sesión entera como la escala de una radio */
+.dial{position:relative;height:84px;padding:0 2px;margin:4px 0 6px;border-bottom:2px solid var(--linea)}
+.barras{display:flex;align-items:flex-end;gap:3px;height:100%}
+.barras button{display:block;height:var(--h);border-radius:4px 4px 0 0;background:var(--linea);padding:0;transition:background .2s}
+.barras button.voz{background:var(--voz);opacity:.55;border-radius:3px 3px 0 0}
+.barras button.hecho{background:#4b5299}
+.barras button.voz.hecho{opacity:.3}
+.barras button.ahora{background:var(--sol)}
+.barras button.voz.ahora{background:var(--voz);opacity:1}
+.aguja{position:absolute;top:-6px;bottom:-8px;width:2px;background:var(--tinta);left:0;transition:left .5s linear;pointer-events:none}
+.aguja::after{content:"";position:absolute;bottom:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--tinta)}
+.escala{display:flex;justify-content:space-between;color:var(--suave);font-size:14px;margin-bottom:18px}
+
+/* Ahora suena */
+.ahora-suena{display:grid;gap:12px}
+.pantalla{position:relative;aspect-ratio:16/9;width:100%;border-radius:14px;overflow:hidden;background:#0f1236}
+.pantalla #yt,.pantalla iframe{position:absolute;inset:0;width:100%;height:100%}
+.antena{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;background:radial-gradient(80% 90% at 50% 100%,#2f6f86 0%,#0f1236 70%)}
+.antena .onda{display:flex;gap:5px;align-items:center;height:70px}
+.antena .onda i{width:7px;border-radius:4px;background:var(--voz);animation:hablar 1.1s ease-in-out infinite}
+@keyframes hablar{0%,100%{height:14%}50%{height:100%}}
+.antena p{margin:0;font:700 15px Syne,sans-serif;color:var(--voz)}
+.portada{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:radial-gradient(90% 80% at 50% 110%,#ff9f43 0%,#6b3e7a 45%,#1b1f4b 85%)}
+.portada b{font:800 clamp(26px,7vw,40px)/1.05 Syne,sans-serif;max-width:12ch}
+
+.ficha{display:flex;gap:14px;align-items:flex-start}
+.ficha>div{flex:1}
+#kind{color:var(--sol);font-size:15px;font-weight:700}
+#title{font:700 clamp(24px,6.4vw,32px)/1.1 Syne,sans-serif;margin:2px 0 4px;overflow-wrap:anywhere}
+#artist{color:var(--suave)}
+.like{flex:none;width:58px;height:58px;border-radius:50%;background:var(--capa);font-size:28px;line-height:1;display:grid;place-items:center;transition:transform .15s}
+.like.on{background:var(--corazon);color:#fff}
+.like:active{transform:scale(.9)}
+
+.progreso{display:grid;gap:4px}
+.pista{height:6px;border-radius:3px;background:var(--linea);overflow:hidden}
+.pista i{display:block;height:100%;width:0;background:var(--tinta);transition:width .5s linear}
+.tiempos{display:flex;justify-content:space-between;color:var(--suave);font-size:14px;font-variant-numeric:tabular-nums}
+
+.mandos{display:grid;grid-template-columns:1fr 1.5fr 1fr;align-items:center;gap:12px;margin-top:4px}
+.mandos button{height:64px;border-radius:18px;background:var(--capa);display:grid;place-items:center}
+.mandos .grande{height:84px;border-radius:26px;background:var(--sol);color:#231a00}
+.mandos button:disabled{opacity:.4;cursor:default}
+.mandos svg{width:30px;height:30px;fill:currentColor}
+.mandos .grande svg{width:38px;height:38px}
+
+#siguiente{margin:2px 0 0;color:var(--suave)}
+#siguiente b{color:var(--tinta);font-weight:700}
+.msg{color:var(--sol);font-size:15px;margin:0}
+.msg:empty{display:none}
+
+.interruptor{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--linea);margin-top:8px;color:var(--suave)}
+.interruptor input{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--linea);position:relative;cursor:pointer;flex:none;transition:background .2s;margin:0}
+.interruptor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--tinta);transition:left .2s}
+.interruptor input:checked{background:var(--sol)}
+.interruptor input:checked::after{left:25px;background:#231a00}
+
+/* Sesión y favoritas */
+details{border-top:1px solid var(--linea)}
+summary{list-style:none;cursor:pointer;padding:16px 0;display:flex;justify-content:space-between;font:700 18px Syne,sans-serif}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:24px;line-height:1;color:var(--suave)}
+details[open] summary::after{content:"–"}
+ol,ul{list-style:none;margin:0 0 16px;padding:0}
+li{border-radius:10px}
+li button{display:flex;gap:12px;align-items:baseline;text-align:left;width:100%;padding:10px 6px}
+li .n{width:1.6em;flex:none;text-align:right;color:var(--suave);font-variant-numeric:tabular-nums}
+li .t{flex:1}
+li .t small{display:block;color:var(--suave);font-size:15px}
+li .tag{flex:none;font-size:14px;color:var(--suave)}
+li.voz .t{color:var(--voz)}
+li.cur{background:var(--capa)}
+li.cur .n{color:var(--sol)}
+li.done{opacity:.5}
+#likes li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 6px}
+#likes a{color:var(--sol);font-weight:700;flex:none;padding:8px 0}
+.boton-sec{width:100%;min-height:52px;border-radius:14px;background:var(--capa);font-weight:700}
+.boton-sec:disabled{opacity:.5;cursor:default}
+.nota{color:var(--suave);font-size:15px;margin:8px 0}
+.candado{min-height:70vh;display:grid;place-items:center;align-content:center;gap:14px;text-align:center}
+.candado svg{width:72px;height:72px;fill:none;stroke:var(--sol);stroke-width:1.6}
+.candado h2{font:800 28px/1.1 Syne,sans-serif;margin:0}
+.candado p{color:var(--suave);margin:0;max-width:34ch}
+.candado form{display:grid;gap:10px;width:min(100%,360px);margin-top:8px}
+.candado input{font:inherit;font-size:16px;padding:14px;border-radius:12px;border:1px solid var(--linea);background:var(--capa);color:var(--tinta)}
+.candado .boton-sec{background:var(--sol);color:#231a00}
+footer{margin-top:22px;color:var(--suave);font-size:14px;border-top:1px solid var(--linea);padding-top:16px}
+</style>
+</head>
+<body>
+<main>
+  <section class="candado" id="candado" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+    <h2>Radio privada</h2>
+    <p id="candadoTxt">Ábrela desde tu enlace personal. Solo hace falta la primera vez en cada navegador.</p>
+    <form id="formClave">
+      <input id="campoClave" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu enlace personal" aria-label="Enlace personal">
+      <button class="boton-sec" type="submit">Entrar</button>
+    </form>
+  </section>
+  <div id="app" hidden>
+  <header>
+    <h1>Radio Gym</h1>
+    <div id="fecha">Cargando…</div>
+  </header>
+
+  <div class="dial" aria-label="Recorrido de la sesión">
+    <div class="barras" id="barras"></div>
+    <div class="aguja" id="aguja" aria-hidden="true"></div>
+  </div>
+  <div class="escala"><span id="posicion">—</span><span id="restante"></span></div>
+
+  <section class="ahora-suena" aria-live="polite">
+    <div class="pantalla">
+      <div id="yt"></div>
+      <div class="antena" id="antena" hidden>
+        <div class="onda" aria-hidden="true"><i></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.25s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.05s"></i><i style="animation-delay:.35s"></i></div>
+        <p>En antena</p>
+      </div>
+      <div class="portada" id="portada"><b id="portadaTxt">Buenos días</b></div>
+    </div>
+
+    <div class="ficha">
+      <div>
+        <div id="kind">Listo para empezar</div>
+        <div id="title">Dale al play cuando empieces a calentar</div>
+        <div id="artist">Música y noticias seguidas, sin tocar nada más</div>
+      </div>
+      <button class="like" id="like" hidden aria-pressed="false" aria-label="Me gusta esta canción">♡</button>
+    </div>
+
+    <div class="progreso" id="progreso" hidden>
+      <div class="pista"><i id="barra"></i></div>
+      <div class="tiempos"><span id="t1">0:00</span><span id="t2">0:00</span></div>
+    </div>
+
+    <div class="mandos">
+      <button id="prev" disabled aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="grande" id="play" aria-label="Empezar sesión"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4v16l13-8z"/></svg></button>
+      <button id="skip" disabled aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    </div>
+    <button class="boton-sec" id="restart" hidden>Empezar desde el principio</button>
+    <p id="siguiente"></p>
+    <p class="msg" id="msg"></p>
+
+    <label class="interruptor">Mantener la pantalla encendida<input type="checkbox" id="wake"></label>
+  </section>
+
+  <details id="sesionBox">
+    <summary><span id="resumenSesion">La sesión de hoy</span></summary>
+    <ol id="list"></ol>
+  </details>
+
+  <details id="likesBox" hidden>
+    <summary><span id="resumenLikes">Te gustaron</span></summary>
+    <p class="nota">Ábrelas después de entrenar para guardarlas en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.</p>
+    <ul id="likes"></ul>
+    <button class="boton-sec" id="send">Enviar favoritas a la radio</button>
+    <p class="nota" id="sendHint"></p>
+  </details>
+
+  <footer>Nueva sesión de lunes a viernes hacia las 6:15. Para tenerla a un toque, añade esta página a la pantalla de inicio desde el menú del navegador.</footer>
+  </div>
+  <audio id="aud" preload="auto"></audio>
+</main>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'radiogym-progreso', LKEY = 'radiogym-favoritas', SKEY = 'radiogym-enviadas';
+const REPO_DATOS = 'PabloFuertesGarcia/daily-radio-data';
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const ICO_PLAY = '<path d="M7 4v16l13-8z"/>', ICO_PAUSA = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+const aud = $('aud');
+let items = [], fecha = '', idx = -1, player = null, ytReady = false, triedAlt = false, started = false, finished = false;
+let lock = null, saved = null, dur = [], likes = store.get(LKEY, []);
+/* Fundidos: entrada de 3 s, salida de 5 s; canción → noticias se solapan 2,5 s */
+const FADE_IN = 3, FADE_OUT = 5, SOLAPE = 2.5;
+let ytFor = -1, adelantado = false, apagando = null;
+
+/* ---------- utilidades ---------- */
+const mmss = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const minutos = s => { const m = Math.round(s / 60); return m <= 1 ? 'menos de 2 min' : `${m} min`; };
+const esVoz = it => !!it && it.tipo === 'noticias';
+function energia(it) {
+  if (esVoz(it)) return .22;
+  const n = (it.nota || '').toLowerCase();
+  if (n.includes('calent')) return .42;
+  if (n.includes('calma')) return .36;
+  if (n.includes('subid')) return .95;
+  if (n.includes('ritmo')) return .7;
+  if (n.includes('novedad')) return .62;
+  return .58;
+}
+function nombre(it) { return it.titulo || (esVoz(it) ? 'Noticias' : 'De tu lista «' + (it.lista || 'YouTube') + '»'); }
+function vibrar(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- dial y lista ---------- */
+function renderDial() {
+  $('barras').innerHTML = items.map((it, i) => `<button style="--h:${Math.round(energia(it) * 100)}%;flex:${dur[i]} 1 0"
+    class="${esVoz(it) ? 'voz' : ''} ${i === idx ? 'ahora' : i < idx ? 'hecho' : ''}"
+    aria-label="Ir a ${i + 1}: ${esc(nombre(it))}" data-i="${i}"></button>`).join('');
+}
+function renderList() {
+  $('list').innerHTML = items.map((it, i) => `<li class="${esVoz(it) ? 'voz' : ''} ${i === idx ? 'cur' : i < idx ? 'done' : ''}">
+    <button data-i="${i}"><span class="n">${i + 1}</span>
+    <span class="t">${esc(nombre(it))}<small>${esVoz(it) ? 'Noticias' : esc(it.artista || 'Se descubre al sonar')}</small></span>
+    <span class="tag">${esVoz(it) ? '' : esc(it.nota || '')}</span></button></li>`).join('');
+  const canciones = items.filter(it => !esVoz(it)).length;
+  $('resumenSesion').textContent = `La sesión de hoy: ${canciones} canciones`;
+  renderDial();
+}
+for (const box of ['barras', 'list']) {
+  $(box).addEventListener('click', e => {
+    const b = e.target.closest('[data-i]');
+    if (!b || !items.length) return;
+    const i = +b.dataset.i;
+    if (!started) { begin(i, 0); return; }
+    go(i, 0);
+  });
+}
+
+/* ---------- favoritas ---------- */
+function isLiked(it) { return !!it && likes.some(l => l.id === it.id); }
+function pendientes() { const env = store.get(SKEY, []); return likes.filter(l => !env.includes(l.id)); }
+function renderLikes() {
+  $('likesBox').hidden = !likes.length;
+  $('resumenLikes').textContent = `Te gustaron: ${likes.length}`;
+  $('likes').innerHTML = likes.map(l => `<li><span class="t">${esc(l.titulo)}<small>${esc(l.artista)}</small></span>
+    <a href="https://music.youtube.com/watch?v=${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Abrir en YouTube Music</a></li>`).join('');
+  const n = pendientes().length;
+  $('send').disabled = !n;
+  $('send').textContent = n ? `Enviar ${n} favorita${n > 1 ? 's' : ''} a la radio` : 'Favoritas enviadas';
+}
+function paintLike(it) {
+  const song = !!it && it.tipo === 'cancion' && !finished;
+  $('like').hidden = !song;
+  if (!song) return;
+  const on = isLiked(it);
+  $('like').classList.toggle('on', on);
+  $('like').textContent = on ? '♥' : '♡';
+  $('like').setAttribute('aria-pressed', on);
+}
+$('like').addEventListener('click', () => {
+  const it = items[idx];
+  if (!it || it.tipo !== 'cancion') return;
+  likes = isLiked(it) ? likes.filter(l => l.id !== it.id)
+    : [{id: it.id, titulo: it.titulo || 'Canción', artista: it.artista || ''}, ...likes].slice(0, 50);
+  store.set(LKEY, likes);
+  vibrar(isLiked(it) ? 25 : 10);
+  paintLike(it); renderLikes();
+});
+$('send').addEventListener('click', () => {
+  const p = pendientes();
+  if (!p.length) return;
+  const hoy = new Date().toLocaleDateString('sv-SE');
+  const body = 'Enviadas desde Radio Gym. La tarea diaria las lee y sube el peso de estos artistas.\n\n' +
+    p.map(l => `- yt:${l.id} — ${l.titulo} — ${l.artista}`).join('\n');
+  window.open(`https://github.com/${REPO_DATOS}/issues/new?title=${encodeURIComponent('Favoritas ' + hoy)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
+  store.set(SKEY, [...store.get(SKEY, []), ...p.map(l => l.id)]);
+  $('sendHint').textContent = 'Se ha abierto GitHub. Pulsa «Create» para enviarlas.';
+  renderLikes();
+});
+
+/* ---------- reproducción ---------- */
+function setPlayIcon(playing) {
+  $('icoPlay').innerHTML = playing ? ICO_PAUSA : ICO_PLAY;
+  $('play').setAttribute('aria-label', playing ? 'Pausa' : 'Seguir');
+}
+function show(it) {
+  const voz = esVoz(it);
+  $('kind').textContent = voz ? 'Noticias' : (it.nota || 'Canción');
+  $('title').textContent = it.titulo || 'Cargando canción…';
+  $('artist').textContent = voz ? 'Tu resumen del día' : (it.artista || (it.lista ? 'De tu lista «' + it.lista + '»' : ''));
+  $('antena').hidden = !voz;
+  $('portada').hidden = true;
+  $('progreso').hidden = false;
+  paintLike(it);
+  const sig = items[idx + 1];
+  $('siguiente').innerHTML = sig ? `Después: <b>${esc(esVoz(sig) ? 'noticias, ' + sig.titulo.toLowerCase() : nombre(sig))}</b>` : 'Es lo último de la sesión.';
+  if ('mediaSession' in navigator) {
+    try { navigator.mediaSession.metadata = new MediaMetadata({title: it.titulo || 'Radio Gym', artist: voz ? 'Radio Gym · Noticias' : (it.artista || ''), album: 'Radio Gym'}); } catch (e) {}
+  }
+}
+function loadYT(id, start) {
+  apagando = null; ytFor = idx;
+  /* Con la pantalla apagada el navegador frena los temporizadores: sin fundido de entrada para no quedarse en silencio */
+  try { player.setVolume(start || document.hidden ? 100 : 0); } catch (e) {}
+  player.loadVideoById({videoId: id, startSeconds: start || 0, suggestedQuality: 'small'});
+}
+function currentTime() {
+  const it = items[idx];
+  if (!it) return 0;
+  if (esVoz(it)) return aud.currentTime || 0;
+  try { return ytReady ? player.getCurrentTime() || 0 : 0; } catch (e) { return 0; }
+}
+function stopAll() {
+  aud.pause();
+  apagando = null;
+  if (player && ytReady) { try { player.stopVideo(); } catch (e) {} }
+}
+/* La canción anterior sigue sonando y se apaga sola mientras entra lo siguiente */
+function soltarYT() {
+  let v = 100;
+  try { v = player.getVolume(); } catch (e) {}
+  apagando = {desde: performance.now(), vol: v};
+}
+
+function go(i, start, solapar) {
+  const antes = items[idx];
+  if (solapar && antes && !esVoz(antes)) { soltarYT(); }
+  else if (solapar && esVoz(antes)) { /* el bloque de noticias termina solo con su música de cierre */ }
+  else stopAll();
+  idx = Math.max(0, i); triedAlt = false; adelantado = false;
+  renderList();
+  if (idx >= items.length) { finish(); return; }
+  finished = false;
+  const it = items[idx];
+  show(it);
+  $('msg').textContent = '';
+  $('prev').disabled = false;
+  $('skip').disabled = false;
+  store.set(KEY, {fecha, idx, t: start || 0});
+  if (esVoz(it)) {
+    if (!(solapar && esVoz(antes))) aud.pause();
+    aud.src = it.src;
+    aud.volume = 1;
+    if (start) aud.addEventListener('loadedmetadata', () => { aud.currentTime = start; }, {once: true});
+    aud.play().then(() => setPlayIcon(true)).catch(() => { setPlayIcon(false); $('msg').textContent = 'Toca el botón grande para que suene.'; });
+  } else if (ytReady) {
+    loadYT(it.id, start);
+  } else {
+    $('msg').textContent = 'Cargando el reproductor de YouTube…';
+    const objetivo = idx;
+    const wait = setInterval(() => { if (ytReady) { clearInterval(wait); $('msg').textContent = ''; if (idx === objetivo) loadYT(it.id, start); } }, 300);
+  }
+}
+const next = () => go(idx + 1, 0);
+const siguienteSolapado = () => go(idx + 1, 0, true);
+function prev() { currentTime() > 5 ? go(idx, 0) : go(idx - 1, 0); }
+
+aud.addEventListener('ended', () => { if (esVoz(items[idx]) && !adelantado) next(); });
+aud.addEventListener('loadedmetadata', () => { if (esVoz(items[idx]) && aud.duration) { dur[idx] = aud.duration; renderDial(); } });
+aud.addEventListener('play', () => setPlayIcon(true));
+aud.addEventListener('pause', () => { if (esVoz(items[idx])) setPlayIcon(false); });
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('yt', {
+    width: '100%', height: '100%',
+    playerVars: {playsinline: 1, rel: 0},
+    events: {
+      onReady: () => { ytReady = true; },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.ENDED && ytFor === idx && !adelantado && !esVoz(items[idx])) next();
+        if (e.data === YT.PlayerState.PLAYING) {
+          setPlayIcon(true);
+          if (document.hidden && !apagando) { try { player.setVolume(100); } catch (err) {} }
+          const it = items[idx];
+          try { const d = player.getDuration(); if (it && !esVoz(it) && d) { dur[idx] = d; renderDial(); } } catch (err) {}
+          const v = player.getVideoData ? player.getVideoData() : null;
+          if (it && it.tipo === 'cancion' && v && v.title && (!it.titulo || it.auto)) {
+            it.titulo = v.title; it.artista = (v.author || '').replace(/ - Topic$/, ''); it.auto = true;
+            show(it); renderList();
+          }
+        }
+        if (e.data === YT.PlayerState.PAUSED && !esVoz(items[idx])) setPlayIcon(false);
+      },
+      onError: () => {
+        const it = items[idx];
+        if (it && it.alt && !triedAlt) { triedAlt = true; loadYT(it.alt); }
+        else { const i = idx; $('msg').textContent = 'Esta canción no se puede reproducir aquí. Pasamos a la siguiente.'; setTimeout(() => { if (idx === i) next(); }, 1200); }
+      }
+    }
+  });
+};
+
+/* ---------- progreso: barra, dial y tiempo restante ---------- */
+function tick() {
+  if (!started || finished || !items[idx]) return;
+  const t = currentTime(), d = dur[idx] || 1, tt = Math.min(t, d);
+  $('barra').style.width = (tt / d * 100) + '%';
+  $('t1').textContent = mmss(t);
+  $('t2').textContent = '-' + mmss(d - t);
+  const antes = dur.slice(0, idx).reduce((a, b) => a + b, 0), total = dur.reduce((a, b) => a + b, 0);
+  $('aguja').style.left = `calc(${(antes + tt) / total * 100}% - 1px)`;
+  $('posicion').textContent = `${idx + 1} de ${items.length}`;
+  $('restante').textContent = `Quedan ${minutos(total - antes - tt)}`;
+  if (esVoz(items[idx]) && 'mediaSession' in navigator && aud.duration) {
+    try { navigator.mediaSession.setPositionState({duration: aud.duration, position: Math.min(aud.currentTime, aud.duration)}); } catch (e) {}
+  }
+}
+setInterval(tick, 500);
+/* Bucle de fundidos (cada 100 ms) */
+setInterval(() => {
+  if (!started || finished || !player || !ytReady) return;
+  if (apagando) {
+    const k = (performance.now() - apagando.desde) / (SOLAPE * 1000);
+    if (k >= 1) { try { player.stopVideo(); } catch (e) {} apagando = null; }
+    else { try { player.setVolume(Math.round(apagando.vol * (1 - k))); } catch (e) {} }
+    return;
+  }
+  const it = items[idx];
+  if (!it || esVoz(it)) {
+    /* noticias → canción: arrancar la canción cuando el bloque está terminando */
+    if (it && aud.duration && !aud.paused && !adelantado && aud.duration - aud.currentTime < 1.2 && items[idx + 1] && !esVoz(items[idx + 1])) {
+      adelantado = true; siguienteSolapado();
+    }
+    return;
+  }
+  let estado = -1;
+  try { estado = player.getPlayerState(); } catch (e) {}
+  if (estado !== YT.PlayerState.PLAYING || ytFor !== idx) return;
+  const t = currentTime(), d = dur[idx] || 0;
+  if (!d) return;
+  const vol = 100 * Math.min(1, t / FADE_IN) * Math.min(1, Math.max(0, d - t) / FADE_OUT);
+  try { player.setVolume(Math.round(vol)); } catch (e) {}
+  const sig = items[idx + 1];
+  /* canción → noticias: solapar; canción → canción: pasar antes de la pantalla final de YouTube */
+  if (!adelantado && sig && esVoz(sig) && d - t < SOLAPE) { adelantado = true; siguienteSolapado(); }
+  else if (!adelantado && d - t < 0.6) { adelantado = true; next(); }
+}, 100);
+setInterval(() => { if (started && !finished && idx >= 0 && idx < items.length) store.set(KEY, {fecha, idx, t: Math.floor(currentTime())}); }, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && started && !finished) {
+    store.set(KEY, {fecha, idx, t: Math.floor(currentTime())});
+    if (player && ytReady && !apagando && !esVoz(items[idx])) { try { player.setVolume(100); } catch (e) {} }
+  }
+  if (document.visibilityState === 'visible' && $('wake').checked && !lock) wakeOn();
+});
+
+function finish() {
+  finished = true;
+  stopAll();
+  const canciones = items.filter(it => !esVoz(it)).length, total = dur.reduce((a, b) => a + b, 0);
+  $('kind').textContent = 'Sesión terminada';
+  $('title').textContent = '¡Buen entreno!';
+  $('artist').textContent = `${canciones} canciones y ${items.length - canciones} bloques de noticias en unos ${Math.round(total / 60)} minutos.` +
+    (likes.length ? ' Abajo tienes las que marcaste con ♡.' : '');
+  $('antena').hidden = true; $('portada').hidden = false; $('portadaTxt').textContent = 'Hecho por hoy';
+  $('progreso').hidden = true; $('like').hidden = true; $('siguiente').textContent = '';
+  $('skip').disabled = true; setPlayIcon(false); $('msg').textContent = '';
+  $('play').setAttribute('aria-label', 'Empezar de nuevo');
+  $('aguja').style.left = 'calc(100% - 1px)';
+  $('posicion').textContent = `${items.length} de ${items.length}`;
+  $('restante').textContent = 'Completada';
+  if (likes.length) $('likesBox').open = true;
+  store.del(KEY);
+  releaseWake();
+}
+
+/* ---------- pantalla encendida ---------- */
+async function wakeOn() {
+  try { lock = await navigator.wakeLock.request('screen'); }
+  catch (e) { $('msg').textContent = 'Este navegador no deja mantener la pantalla encendida.'; $('wake').checked = false; }
+}
+function releaseWake() { if (lock) { lock.release(); lock = null; } }
+$('wake').addEventListener('change', e => e.target.checked ? wakeOn() : releaseWake());
+
+/* ---------- mandos ---------- */
+function begin(fromIdx, t) {
+  started = true;
+  $('restart').hidden = true;
+  go(fromIdx, t || 0);
+}
+function togglePause() {
+  const it = items[idx];
+  if (!it || finished) return;
+  if (esVoz(it)) { aud.paused ? aud.play() : aud.pause(); }
+  else if (ytReady) { player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo(); }
+}
+$('play').addEventListener('click', () => {
+  if (!items.length) return;
+  if (finished) { begin(0, 0); return; }
+  if (!started) { saved ? begin(saved.idx, saved.t) : begin(0, 0); return; }
+  togglePause();
+});
+$('restart').addEventListener('click', () => { saved = null; store.del(KEY); begin(0, 0); });
+$('skip').addEventListener('click', next);
+$('prev').addEventListener('click', prev);
+if ('mediaSession' in navigator) {
+  for (const [a, f] of [['nexttrack', next], ['previoustrack', prev], ['play', togglePause], ['pause', togglePause]]) {
+    try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {}
+  }
+}
+
+/* ---------- acceso: la sesión y los audios van cifrados (AES-256-GCM) ---------- */
+const CKEY = 'radiogym-clave';
+function claveDe(texto) { const m = String(texto || '').match(/(?:#|^|[?&])k=([A-Za-z0-9_-]{43})/) || String(texto || '').match(/^([A-Za-z0-9_-]{43})$/); return m ? m[1] : null; }
+function bytesDe(b64) { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+async function descifrar(clave, buf) {
+  const k = await crypto.subtle.importKey('raw', bytesDe(clave), 'AES-GCM', false, ['decrypt']);
+  const b = new Uint8Array(buf);
+  return crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, k, b.slice(12));
+}
+function bloquear(texto) {
+  $('app').hidden = true; $('candado').hidden = false;
+  if (texto) $('candadoTxt').textContent = texto;
+}
+$('formClave').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = claveDe($('campoClave').value.trim());
+  if (!c) { $('candadoTxt').textContent = 'Ese enlace no es válido. Cópialo entero, con lo que va detrás de #k='; return; }
+  store.set(CKEY, c); $('campoClave').value = ''; abrir();
+});
+async function cargarSesion(clave) {
+  const r = await fetch('sesion.enc?v=' + Date.now());
+  if (!r.ok) throw new Error('sin-sesion');
+  const d = JSON.parse(new TextDecoder().decode(await descifrar(clave, await r.arrayBuffer())));
+  await Promise.all((d.items || []).filter(esVoz).map(async it => {
+    const a = await fetch(it.src + '?v=' + Date.now());
+    it.src = URL.createObjectURL(new Blob([await descifrar(clave, await a.arrayBuffer())], {type: 'audio/mpeg'}));
+  }));
+  return d;
+}
+async function abrir() {
+  const deEnlace = claveDe(location.hash);
+  if (deEnlace) { store.set(CKEY, deEnlace); history.replaceState(null, '', location.pathname + location.search); }
+  const clave = store.get(CKEY, null);
+  if (!clave) { bloquear(); return; }
+  let d;
+  try { d = await cargarSesion(clave); }
+  catch (e) {
+    if (e.message === 'sin-sesion') { $('candado').hidden = true; $('app').hidden = false; mostrar({items: []}); return; }
+    store.del(CKEY);
+    bloquear('La clave guardada no abre esta radio. Vuelve a entrar con tu enlace personal.');
+    return;
+  }
+  $('candado').hidden = true; $('app').hidden = false;
+  mostrar(d);
+}
+
+/* ---------- carga de la sesión ---------- */
+renderLikes();
+function mostrar(d) {
+  items = d.items || [];
+  fecha = d.fecha || '';
+  dur = items.map(it => esVoz(it) ? 50 : 240);
+  const f = fecha ? new Date(fecha + 'T12:00:00') : null;
+  $('fecha').textContent = f ? f.toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric', month: 'long'}) : '';
+  $('portadaTxt').textContent = d.modo === 'camino' ? 'Para el camino' : 'Buenos días';
+  if (!items.length) {
+    $('title').textContent = 'Hoy no hay sesión';
+    $('artist').textContent = 'La próxima sale de lunes a viernes hacia las 6:15.';
+    $('play').disabled = true;
+    return;
+  }
+  const total = dur.reduce((a, b) => a + b, 0);
+  $('posicion').textContent = `${items.length} pistas`;
+  $('restante').textContent = `Unos ${minutos(total)}`;
+  const p = store.get(KEY, null);
+  if (p && p.fecha === fecha && p.idx >= 0 && p.idx < items.length && (p.idx > 0 || p.t > 0)) {
+    saved = p;
+    $('kind').textContent = 'Lo dejaste aquí';
+    $('title').textContent = nombre(items[p.idx]);
+    $('artist').textContent = esVoz(items[p.idx]) ? 'Noticias' : (items[p.idx].artista || '');
+    $('play').setAttribute('aria-label', 'Continuar');
+    $('restart').hidden = false;
+  }
+  renderList();
+}
+abrir().catch(() => {
+  $('app').hidden = false;
+  $('title').textContent = 'No se ha podido cargar la sesión';
+  $('artist').textContent = 'Comprueba la conexión y recarga la página.';
+});
+}
+</script>
+</body>
+</html>

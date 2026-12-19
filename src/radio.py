@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""Radio Gym: herramienta de línea de comandos.
+
+Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
+
+    python3 src/radio.py modo --data ../daily-radio-data            # ¿gimnasio, camino o nada?
+    # ... la tarea escribe noticias/FECHA/bloque-N.txt y novedades/FECHA.json en el repo de datos ...
+    python3 src/radio.py construir --data ../daily-radio-data       # todo lo demás, con validación
+    python3 src/radio.py registrar --data ../daily-radio-data --estado ok
+
+Subcomandos sueltos: preparar, favoritas, novedades, seleccionar, noticias, montar, validar, cifrar,
+registrar, mantenimiento. `construir` termina cifrando: en la carpeta web solo quedan sesion.enc y
+audio/*.bin (la copia legible queda en .build/publicada/). `--fecha AAAA-MM-DD` vale para todos (por defecto, hoy en Madrid).
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import comun  # noqa: E402
+from comun import BUILD, CACHE, RAIZ_WEB, escribir_json, leer_json, leer_yaml  # noqa: E402
+
+DIR_MUSICA = os.path.join(CACHE, 'musica')
+PLAN = os.path.join(BUILD, 'plan.json')
+NOV_OK = os.path.join(BUILD, 'novedades.json')
+SESION = os.path.join(RAIZ_WEB, 'sesion.json')
+DIR_AUDIO = os.path.join(RAIZ_WEB, 'audio')
+REPO_DATOS = 'PabloFuertesGarcia/daily-radio-data'
+
+
+class Datos:
+    def __init__(self, raiz):
+        self.raiz = os.path.abspath(raiz)
+        self.perfil = leer_yaml(self.p('perfil.yaml'))
+        self.pool = leer_json(self.p('canciones.json'))
+        self.historial = leer_json(self.p('historial.json'), {'sesiones': []})
+        self.favoritas = leer_json(self.p('favoritas.json'), {'ids': [], 'artistas': [], 'issues': []})
+        pr = self.p('pronunciacion.yaml')
+        self.pronunciacion = leer_yaml(pr) if os.path.exists(pr) else {}
+
+    def p(self, *partes):
+        return os.path.join(self.raiz, *partes)
+
+    def guardar_pool(self):
+        self.pool['actualizado'] = comun.hoy().isoformat()
+        escribir_json(self.p('canciones.json'), self.pool)
+
+
+def modo_del_dia(perfil, fecha):
+    dia = comun.dia_semana(fecha)
+    if dia in perfil.get('dias_gimnasio', []):
+        return 'gimnasio'
+    if dia in perfil.get('dias_camino', []):
+        return 'camino'
+    return 'nada'
+
+
+def log(msg):
+    print(f'· {msg}', flush=True)
+
+
+# ---------------------------------------------------------------- subcomandos
+
+def cmd_modo(a, d):
+    print(modo_del_dia(d.perfil, a.fecha))
+
+
+def cmd_preparar(a, d=None):
+    import musica
+    import voz
+    voz.descargar_voz()
+    log('voz lista')
+    if not all(os.path.exists(os.path.join(DIR_MUSICA, f'{k}.wav')) for k in ('intro', 'stinger', 'bed', 'outro')):
+        musica.generar(DIR_MUSICA)
+    log('música de fondo lista')
+
+
+def cmd_favoritas(a, d):
+    """Lee las issues 'Favoritas' que manda el botón ♡ de la web y las suma a favoritas.json."""
+    r = subprocess.run(['gh', 'api', f'repos/{REPO_DATOS}/issues?state=open&per_page=100'], capture_output=True, text=True)
+    if r.returncode != 0:
+        log(f'no se pudieron leer las favoritas: {r.stderr.strip()[:200]}')
+        return
+    fav = d.favoritas
+    nuevas = 0
+    por_id = {c['id']: c for c in d.pool['canciones']}
+    for issue in json.loads(r.stdout):
+        if not issue.get('title', '').lower().startswith('favoritas') or issue['number'] in fav['issues']:
+            continue
+        for vid in re.findall(r'yt:([A-Za-z0-9_-]{11})', issue.get('body') or ''):
+            if vid not in fav['ids']:
+                fav['ids'].append(vid)
+                nuevas += 1
+                for art in por_id.get(vid, {}).get('artistas', []):
+                    if art not in fav['artistas']:
+                        fav['artistas'].append(art)
+        fav['issues'].append(issue['number'])
+        subprocess.run(['gh', 'api', '-X', 'PATCH', f'repos/{REPO_DATOS}/issues/{issue["number"]}', '-f', 'state=closed'],
+                       capture_output=True)
+    escribir_json(d.p('favoritas.json'), fav)
+    log(f'favoritas nuevas: {nuevas} (total {len(fav["ids"])})')
+
+
+def cmd_novedades(a, d):
+    """Verifica data/novedades/FECHA.json (lo escribe la tarea) y añade las válidas a la bolsa."""
+    import youtube
+    ruta = d.p('novedades', f'{a.fecha}.json')
+    lista = leer_json(ruta, [])
+    if not lista:
+        log('no hay novedades para hoy')
+        escribir_json(NOV_OK, [])
+        return
+    info = youtube.consultar_varios([n['id'] for n in lista])
+    pesos = d.perfil['generos_gimnasio']
+    ok, por_id = [], {c['id']: c for c in d.pool['canciones']}
+    for n in lista:
+        i = info.get(n['id'], {})
+        if not youtube.disponible(i):
+            log(f'novedad descartada ({i.get("estado")}): {n.get("titulo")} [{n["id"]}]')
+            continue
+        if n.get('genero') not in pesos:
+            log(f'novedad descartada (género {n.get("genero")} fuera del gimnasio): {n.get("titulo")}')
+            continue
+        n.setdefault('artistas', [x.strip() for x in re.split(r'\s*(?:,|&| x )\s*', n.get('artista', '')) if x.strip()])
+        ok.append(n)
+        if n['id'] not in por_id:
+            d.pool['canciones'].append({'id': n['id'], 'titulo': n.get('titulo') or i.get('titulo'),
+                                        'artistas': n['artistas'], 'genero': n['genero'], 'listas': [],
+                                        'añadida': a.fecha.isoformat(), 'estado': 200, 'origen': 'novedad'})
+    d.guardar_pool()
+    escribir_json(NOV_OK, ok)
+    log(f'novedades válidas: {len(ok)} de {len(lista)}')
+
+
+def cmd_seleccionar(a, d):
+    import seleccion
+    import youtube
+    modo = a.modo or modo_del_dia(d.perfil, a.fecha)
+    if modo == 'nada':
+        escribir_json(PLAN, {'fecha': a.fecha.isoformat(), 'modo': modo, 'items': []})
+        log('hoy no hay sesión')
+        return
+    novedades = leer_json(NOV_OK, [])
+    plan = seleccion.seleccionar(d.perfil, d.pool, d.historial, novedades, a.fecha, modo, d.favoritas)
+    # Comprobar que todo se puede reproducir; sustituir lo que no
+    malos = set()
+    estado_pool = {c['id']: c for c in d.pool['canciones']}
+    for _ in range(5):
+        ids = [x for p in plan if p['tipo'] != 'noticias' for x in (p['id'], p.get('alt')) if x]
+        info = youtube.consultar_varios([i for i in ids if i not in malos])
+        cambios = False
+        for i, p in enumerate(plan):
+            if p['tipo'] == 'noticias':
+                continue
+            if p.get('alt') and not youtube.disponible(info.get(p['alt'], {'estado': 200})):
+                malos.add(p.pop('alt'))
+            if not youtube.disponible(info.get(p['id'], {'estado': 200})):
+                malos.add(p['id'])
+                if p['id'] in estado_pool:
+                    estado_pool[p['id']]['estado'] = info[p['id']]['estado']
+                cambios = seleccion.reemplazar(plan, i, d.perfil, d.pool, d.historial, a.fecha, modo, d.favoritas, malos) or cambios
+        if not cambios:
+            break
+    plan = [p for p in plan if p['tipo'] == 'noticias' or p['id'] not in malos]
+    if malos:
+        d.guardar_pool()
+        log(f'{len(malos)} vídeos no disponibles marcados en la bolsa')
+    escribir_json(PLAN, {'fecha': a.fecha.isoformat(), 'modo': modo, 'items': plan})
+    for p in plan:
+        log(f"{p['tipo']:9s} {p.get('bloque', '')}{p.get('genero', '') or ''}  {p.get('artista', '')} – {p.get('titulo', '')}")
+
+
+def contexto_bloques(items):
+    """Para cada bloque de noticias del plan: qué música lleva al entrar y al salir."""
+    ctx = []
+    for i, it in enumerate(items):
+        if it['tipo'] != 'noticias':
+            continue
+        sig = items[i + 1] if i + 1 < len(items) else None
+        ctx.append({'entrada': 'sintonia' if i == 0 else 'nada',
+                    'salida': 'cierre' if sig is None else ('nada' if sig['tipo'] == 'noticias' else 'cortinilla')})
+    return ctx
+
+
+def cmd_noticias(a, d):
+    import voz
+    plan = leer_json(PLAN)
+    n = sum(1 for p in plan['items'] if p['tipo'] == 'noticias')
+    carpeta = d.p('noticias', a.fecha.isoformat())
+    textos = []
+    for i in range(1, n + 1):
+        ruta = os.path.join(carpeta, f'bloque-{i}.txt')
+        if not os.path.exists(ruta):
+            raise SystemExit(f'Falta el guion {ruta}')
+        textos.append(open(ruta, encoding='utf-8').read().strip())
+    for f in os.listdir(DIR_AUDIO) if os.path.isdir(DIR_AUDIO) else []:
+        if f.startswith('noticias-') and f.endswith('.mp3'):
+            os.remove(os.path.join(DIR_AUDIO, f))
+    rutas = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, d.perfil.get('voz'),
+                               contexto_bloques(plan['items']))
+    log(f'{len(rutas)} bloques de noticias generados')
+
+
+def cmd_montar(a, d=None):
+    plan = leer_json(PLAN)
+    titulos = (d.perfil.get('noticias', {}).get('titulos_bloques', []) if d else [])
+    items = []
+    for p in plan['items']:
+        if p['tipo'] == 'noticias':
+            b = p['bloque']
+            items.append({'tipo': 'noticias', 'src': f'audio/noticias-{b}.mp3',
+                          'titulo': p.get('titulo') or (titulos[b - 1] if b <= len(titulos) else f'Noticias {b}')})
+        else:
+            items.append({k: p[k] for k in ('tipo', 'id', 'alt', 'titulo', 'artista', 'nota') if p.get(k)})
+    fecha = dt.date.fromisoformat(plan['fecha'])
+    escribir_json(SESION, {'fecha': plan['fecha'], 'modo': plan['modo'],
+                           'titulo': comun.titulo_sesion(fecha), 'items': items})
+    log(f'sesion.json escrito con {len(items)} elementos')
+
+
+def validar_sesion(ruta_sesion=SESION, comprobar_audio=True):
+    import voz
+    errores = []
+    s = leer_json(ruta_sesion)
+    if not s:
+        return ['no existe sesion.json']
+    for k in ('fecha', 'titulo', 'items'):
+        if k not in s:
+            errores.append(f'falta el campo {k}')
+    items = s.get('items', [])
+    if not items and s.get('modo') != 'nada':
+        errores.append('la sesión está vacía')
+    for i, it in enumerate(items):
+        if it.get('tipo') == 'noticias':
+            ruta = os.path.join(os.path.dirname(ruta_sesion), it.get('src', ''))
+            if not os.path.exists(ruta):
+                errores.append(f'item {i}: falta el audio {it.get("src")}')
+            elif comprobar_audio:
+                lufs, dur = voz.loudness(ruta), voz.duracion(ruta)
+                if lufs is None or not -16.5 <= lufs <= -11.5:
+                    errores.append(f'item {i}: volumen fuera de rango ({lufs} LUFS)')
+                if not 15 <= dur <= 240:
+                    errores.append(f'item {i}: duración rara ({dur:.0f} s)')
+        elif it.get('tipo') == 'cancion':
+            if not re.fullmatch(r'[A-Za-z0-9_-]{11}', it.get('id', '')):
+                errores.append(f'item {i}: id de vídeo no válido')
+        else:
+            errores.append(f'item {i}: tipo desconocido')
+    return errores
+
+
+def cmd_validar(a, d=None):
+    errores = validar_sesion()
+    if errores:
+        for e in errores:
+            print('✗', e)
+        raise SystemExit(1)
+    log('validación correcta')
+
+
+def cmd_cifrar(a, d):
+    """Cifra sesion.json y audio/*.mp3 → sesion.enc y audio/*.bin, y borra los originales.
+
+    Lo que queda en la carpeta web es lo único que se puede publicar. Una copia sin cifrar queda en
+    .build/publicada/ (no se versiona) para revisarla o validarla.
+    """
+    import shutil
+    import cifrado
+    clave = cifrado.leer_clave(d.p('clave.txt'))
+    copia = os.path.join(BUILD, 'publicada')
+    shutil.rmtree(copia, ignore_errors=True)
+    os.makedirs(os.path.join(copia, 'audio'), exist_ok=True)
+    sesion = leer_json(SESION)
+    for it in sesion['items']:
+        if it['tipo'] == 'noticias' and it['src'].endswith('.mp3'):
+            mp3 = os.path.join(RAIZ_WEB, it['src'])
+            shutil.copy(mp3, os.path.join(copia, it['src']))
+            binario = it['src'][:-4] + '.bin'
+            with open(mp3, 'rb') as f, open(os.path.join(RAIZ_WEB, binario), 'wb') as g:
+                g.write(cifrado.cifrar(clave, f.read()))
+            it['src'] = binario
+    shutil.copy(SESION, os.path.join(copia, 'sesion.json'))
+    with open(os.path.join(RAIZ_WEB, 'sesion.enc'), 'wb') as g:
+        g.write(cifrado.cifrar(clave, json.dumps(sesion, ensure_ascii=False).encode()))
+    # Nada sin cifrar en la carpeta web
+    os.remove(SESION)
+    for f in os.listdir(DIR_AUDIO):
+        if f.endswith('.mp3'):
+            os.remove(os.path.join(DIR_AUDIO, f))
+    usados = {os.path.basename(it['src']) for it in sesion['items'] if it['tipo'] == 'noticias'}
+    for f in os.listdir(DIR_AUDIO):
+        if f.endswith('.bin') and f not in usados:
+            os.remove(os.path.join(DIR_AUDIO, f))
+    log(f'sesión cifrada: sesion.enc + {len(usados)} audios .bin')
+
+
+def cmd_construir(a, d):
+    cmd_preparar(a, d)
+    cmd_favoritas(a, d)
+    cmd_novedades(a, d)
+    d.pool = leer_json(d.p('canciones.json'))
+    cmd_seleccionar(a, d)
+    plan = leer_json(PLAN)
+    if plan['modo'] == 'nada':
+        return
+    try:
+        cmd_noticias(a, d)
+    except SystemExit as e:
+        if not a.sin_noticias_ok:
+            raise
+        log(f'sin noticias ({e}); la sesión saldrá solo con música')
+        plan['items'] = [p for p in plan['items'] if p['tipo'] != 'noticias']
+        escribir_json(PLAN, plan)
+    cmd_montar(a, d)
+    cmd_validar(a, d)
+    cmd_cifrar(a, d)
+
+
+def cmd_registrar(a, d):
+    plan = leer_json(PLAN, {'items': [], 'modo': '?'})
+    if a.estado in ('ok', 'parcial') and plan.get('items'):
+        d.historial['sesiones'] = [s for s in d.historial['sesiones'] if s['fecha'] != a.fecha.isoformat()]
+        d.historial['sesiones'].append({
+            'fecha': a.fecha.isoformat(), 'modo': plan['modo'],
+            'canciones': [{'id': p['id'], 'genero': p.get('genero'), 'origen': p.get('origen')}
+                          for p in plan['items'] if p['tipo'] == 'cancion'],
+            'noticias': sum(1 for p in plan['items'] if p['tipo'] == 'noticias')})
+        d.historial['sesiones'] = d.historial['sesiones'][-400:]
+        escribir_json(d.p('historial.json'), d.historial)
+    linea = {'fecha': a.fecha.isoformat(), 'hora': dt.datetime.now(comun.TZ).strftime('%H:%M'),
+             'estado': a.estado, 'modo': plan.get('modo'), 'nota': a.nota or ''}
+    with open(d.p('ejecuciones.jsonl'), 'a', encoding='utf-8') as f:
+        f.write(json.dumps(linea, ensure_ascii=False) + '\n')
+    log(f'registrado: {linea}')
+
+
+def cmd_mantenimiento(a, d):
+    """Revisión mensual: revisa la bolsa entera y escribe un informe en informes/AAAA-MM.md."""
+    import youtube
+    info = youtube.consultar_varios([c['id'] for c in d.pool['canciones']])
+    caidas = 0
+    for c in d.pool['canciones']:
+        e = info.get(c['id'], {}).get('estado', -1)
+        if e != -1:
+            if c.get('estado', 200) == 200 and e != 200:
+                caidas += 1
+            c['estado'] = e
+    d.guardar_pool()
+    desde = a.fecha - dt.timedelta(days=30)
+    ses = [s for s in d.historial['sesiones'] if dt.date.fromisoformat(s['fecha']) >= desde]
+    gen = Counter(c.get('genero') for s in ses for c in s['canciones'])
+    tot = sum(gen.values()) or 1
+    por_id = {c['id']: c for c in d.pool['canciones']}
+    arts = Counter(a_ for s in ses for c in s['canciones'] for a_ in por_id.get(c['id'], {}).get('artistas', []))
+    eje = [json.loads(l) for l in open(d.p('ejecuciones.jsonl'), encoding='utf-8')] if os.path.exists(d.p('ejecuciones.jsonl')) else []
+    eje = [e for e in eje if dt.date.fromisoformat(e['fecha']) >= desde]
+    pesos = d.perfil['generos_gimnasio']
+    lineas = [f'# Informe de mantenimiento · {a.fecha:%Y-%m}', '',
+              f'- Sesiones en los últimos 30 días: {len(ses)}',
+              f'- Ejecuciones: {Counter(e["estado"] for e in eje)}',
+              f'- Canciones en la bolsa: {len(d.pool["canciones"])} · disponibles: {sum(1 for c in d.pool["canciones"] if c.get("estado", 200) == 200)} · caídas este mes: {caidas}',
+              f'- Favoritas acumuladas: {len(d.favoritas["ids"])}', '', '## Reparto real frente al objetivo', '',
+              '| Género | Objetivo | Real |', '|---|---|---|']
+    for g, w in pesos.items():
+        lineas.append(f'| {g} | {w:.0%} | {gen[g] / tot:.0%} |')
+    lineas += ['', '## Artistas que más han sonado', '', ', '.join(f'{k} ({v})' for k, v in arts.most_common(15)), '']
+    os.makedirs(d.p('informes'), exist_ok=True)
+    ruta = d.p('informes', f'{a.fecha:%Y-%m}.md')
+    open(ruta, 'w', encoding='utf-8').write('\n'.join(lineas))
+    print('\n'.join(lineas))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'seleccionar', 'noticias',
+                                        'montar', 'validar', 'cifrar', 'construir', 'registrar', 'mantenimiento'])
+    ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
+    ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())
+    ap.add_argument('--modo', choices=['gimnasio', 'camino', 'nada'])
+    ap.add_argument('--estado', choices=['ok', 'parcial', 'fallo'], default='ok')
+    ap.add_argument('--nota')
+    ap.add_argument('--sin-noticias-ok', action='store_true', help='si faltan guiones, publicar solo música')
+    a = ap.parse_args()
+    necesita_datos = a.comando not in ('preparar', 'validar')
+    d = Datos(a.data) if necesita_datos or os.path.exists(a.data) else None
+    globals()[f'cmd_{a.comando}'](a, d)
+
+
+if __name__ == '__main__':
+    main()

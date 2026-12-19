@@ -1,0 +1,5 @@
+numpy>=1.26
+scipy>=1.11
+pyyaml>=6.0
+piper-tts==1.9.2
+cryptography>=42
