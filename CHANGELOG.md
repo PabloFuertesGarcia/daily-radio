@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.3.1 · 2026-12-19
+- Precarga: mientras suena un bloque de noticias, la canción siguiente se carga pausada y en silencio
+  para que arranque al instante.
+
 ## 1.3.0 · 2026-12-19
 - Acceso privado: la sesión y los audios se publican cifrados (AES-256-GCM, `src/cifrado.py`,
   subcomando `cifrar`, incluido en `construir`). La web pide el enlace personal (`#k=CLAVE`) y descifra

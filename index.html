@@ -217,6 +217,8 @@ let lock = null, saved = null, dur = [], likes = store.get(LKEY, []);
 /* Fundidos: entrada de 3 s, salida de 5 s; canción → noticias se solapan 2,5 s */
 const FADE_IN = 3, FADE_OUT = 5, SOLAPE = 2.5;
 let ytFor = -1, adelantado = false, apagando = null;
+/* Precarga: mientras habla la voz, la canción siguiente se carga pausada y en silencio */
+let precarga = -1, precargando = false;
 
 /* ---------- utilidades ---------- */
 const mmss = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -322,8 +324,20 @@ function show(it) {
     try { navigator.mediaSession.metadata = new MediaMetadata({title: it.titulo || 'Radio Gym', artist: voz ? 'Radio Gym · Noticias' : (it.artista || ''), album: 'Radio Gym'}); } catch (e) {}
   }
 }
+function precargar(i) {
+  const it = items[i];
+  if (!it || esVoz(it) || !player || !ytReady || precarga === i) return;
+  precarga = i; precargando = true; ytFor = -1;
+  try { player.setVolume(0); player.loadVideoById({videoId: it.id, suggestedQuality: 'small'}); } catch (e) { precarga = -1; precargando = false; }
+}
 function loadYT(id, start) {
-  apagando = null; ytFor = idx;
+  apagando = null;
+  if (precarga === idx && id === items[idx].id && !start) {
+    /* ya estaba cargada: arrancar desde el principio */
+    precargando = false; precarga = -1; ytFor = idx;
+    try { player.setVolume(document.hidden ? 100 : 0); player.seekTo(0, true); player.playVideo(); return; } catch (e) {}
+  }
+  precarga = -1; precargando = false; ytFor = idx;
   /* Con la pantalla apagada el navegador frena los temporizadores: sin fundido de entrada para no quedarse en silencio */
   try { player.setVolume(start || document.hidden ? 100 : 0); } catch (e) {}
   player.loadVideoById({videoId: id, startSeconds: start || 0, suggestedQuality: 'small'});
@@ -336,7 +350,7 @@ function currentTime() {
 }
 function stopAll() {
   aud.pause();
-  apagando = null;
+  apagando = null; precarga = -1; precargando = false;
   if (player && ytReady) { try { player.stopVideo(); } catch (e) {} }
 }
 /* La canción anterior sigue sonando y se apaga sola mientras entra lo siguiente */
@@ -367,6 +381,8 @@ function go(i, start, solapar) {
     aud.volume = 1;
     if (start) aud.addEventListener('loadedmetadata', () => { aud.currentTime = start; }, {once: true});
     aud.play().then(() => setPlayIcon(true)).catch(() => { setPlayIcon(false); $('msg').textContent = 'Toca el botón grande para que suene.'; });
+    /* si viene una canción, precargarla cuando la voz ya está sonando (y la canción anterior apagada) */
+    setTimeout(() => { if (items[idx] === it && !apagando) precargar(idx + 1); }, (SOLAPE + 0.5) * 1000);
   } else if (ytReady) {
     loadYT(it.id, start);
   } else {
@@ -391,6 +407,10 @@ window.onYouTubeIframeAPIReady = () => {
     events: {
       onReady: () => { ytReady = true; },
       onStateChange: e => {
+        if (precargando) {
+          if (e.data === YT.PlayerState.PLAYING) { try { player.pauseVideo(); } catch (err) {} }
+          return;
+        }
         if (e.data === YT.PlayerState.ENDED && ytFor === idx && !adelantado && !esVoz(items[idx])) next();
         if (e.data === YT.PlayerState.PLAYING) {
           setPlayIcon(true);
@@ -406,6 +426,7 @@ window.onYouTubeIframeAPIReady = () => {
         if (e.data === YT.PlayerState.PAUSED && !esVoz(items[idx])) setPlayIcon(false);
       },
       onError: () => {
+        if (precargando) { precargando = false; precarga = -1; return; }
         const it = items[idx];
         if (it && it.alt && !triedAlt) { triedAlt = true; loadYT(it.alt); }
         else { const i = idx; $('msg').textContent = 'Esta canción no se puede reproducir aquí. Pasamos a la siguiente.'; setTimeout(() => { if (idx === i) next(); }, 1200); }
