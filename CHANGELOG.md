@@ -1,5 +1,8 @@
 # Cambios
 
+## 1.3.2 · 2026-12-19
+- RUNBOOK: paso de «la conversación» (posturas del debate público en las 1–2 noticias más debatidas).
+
 ## 1.3.1 · 2026-12-19
 - Precarga: mientras suena un bloque de noticias, la canción siguiente se carga pausada y en silencio
   para que arranque al instante.

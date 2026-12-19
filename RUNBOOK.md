@@ -27,9 +27,13 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
 1. Lee `../daily-radio-data/noticias/GUIA.md`. Es obligatoria.
 2. Busca en la web las noticias de los temas de `perfil.yaml → noticias.bloques` (últimas 24–48 h).
    Usa búsquedas separadas por tema. Verifica cada dato en una fuente fiable.
-3. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
+3. **La conversación** (si `perfil.yaml → noticias.conversacion.activa`): elige las 1–2 noticias con más
+   debate y busca qué se dice. Haz búsquedas específicas: "<tema> reacciones redes", "<tema> polémica",
+   "<tema> opinión" (en medios de líneas distintas), "<tema> reddit" y "<tema> site:x.com". Resume las
+   2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
+4. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
    y las fuentes en `fuentes.md`. Respeta longitudes, números en letra y el cierre según el modo.
-4. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver paso 4).
+5. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver paso 4).
 
 ## 2 · Novedades musicales (lo haces tú)
 
