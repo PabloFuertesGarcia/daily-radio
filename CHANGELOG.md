@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.7.0 · 2026-12-20
+- Temporizador de descanso al estilo del reloj de Android: anillo que se vacía, botón grande de play/pausa/parar,
+  pausa con la cifra parpadeando, «+0:30», reinicio y, al acabar, cuenta en negativo con el anillo latiendo y tres
+  dobles pitidos programados con el reloj de audio. Guarda su estado (también en pausa) si se recarga la página.
+- Adelantar y retroceder dentro de la canción: barra deslizable con tiempos, botones de −10 s y +10 s y los
+  mismos controles en la pantalla de bloqueo (Media Session: seekbackward, seekforward, seekto).
+- Tipografía Outfit en lugar de Syne y Atkinson; índigo algo más oscuro. El botón de play del reproductor pasa a
+  ser blanco y el amarillo queda para el temporizador.
+
 ## 1.6.0 · 2026-12-20
 - Diseño minimalista para no distraer: fuera el dial, el vídeo y la portada. El centro de la pantalla es un
   **cronómetro de descanso** (1:00, 1:30, 2:00 o 3:00; se toca al acabar la serie). Al llegar a cero pita y vibra,
