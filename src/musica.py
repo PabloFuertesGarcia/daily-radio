@@ -1,13 +1,14 @@
-"""Música de fondo de las noticias: ambiente etéreo, sin notas ni ritmo.
+"""Música de fondo de las noticias: un pad etéreo y sostenido, sin melodía ni ritmo.
 
 Uso directo: python3 src/musica.py CARPETA_SALIDA
 Normalmente se llama desde `radio.py preparar`. Es determinista (semilla fija): siempre genera los
 mismos archivos, así que no hace falta guardarlos en el repositorio. Si cambias el sonido, sube VERSION
 para que `preparar` lo regenere aunque haya una copia antigua en la caché.
 
-Sonido: aire (ruido rosa repartido en bandas que respiran despacio), un zumbido grave muy suave hecho de
-parciales puros con batidos lentos, un brillo agudo apenas audible y una reverberación larga. Sin
-melodía, sin acordes que cambien y sin percusión. Todo sintetizado aquí; no hay muestras.
+Sonido: un acorde abierto que se sostiene sin cambiar (quintas y novena), hecho de muchas voces
+ligeramente desafinadas que baten despacio y se abren y cierran de brillo; un destello cristalino agudo;
+un grave profundo que respira; un poco de aire, y una reverberación muy larga. Sin melodía, sin cambios de
+acorde y sin percusión. Todo sintetizado aquí; no hay muestras. Es un sonido original.
 
 Archivos: intro.wav (abre la sesión), stinger.wav (paso a una canción), bed.wav (fondo en bucle, sin
 costuras) y outro.wav (cierre).
@@ -19,7 +20,7 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, fftconvolve, sosfilt
 
-VERSION = 'ambiente-1'
+VERSION = 'etereo-1'
 SR = 44100
 BUCLE = 32.0                      # segundos del fondo en bucle
 NIVELES = {'bed': -18.0, 'intro': -19.0, 'stinger': -21.0, 'outro': -16.0}   # RMS en dBFS (≈ -17, -14, -15 y -14 LUFS)
@@ -65,20 +66,48 @@ def capa_aire(L, rng):
     return out
 
 
-def capa_zumbido(L, rng):
-    """Parciales puros graves (fundamental y quintas) con batidos lentos: un fondo tonal, sin notas."""
-    base = 55.0
-    parciales = [(1.0, 1.0), (2.0, 0.55), (3.0, 0.32), (4.0, 0.16), (6.0, 0.07)]
-    t = np.arange(L) / SR
-    paso = SR / L                                    # resolución: frecuencias enteras por bucle
+def _seno_periodico(f, L, fase):
+    paso = SR / L                                   # frecuencias con un número entero de ciclos por bucle
+    f = round(f / paso) * paso
+    return np.sin(2 * np.pi * f * np.arange(L) / SR + fase)
+
+
+def capa_pad(L, rng):
+    """Acorde sostenido (re, la, mi, la, mi, si): voces desafinadas por síntesis aditiva, con brillo que respira."""
+    voces = [73.42, 110.0, 164.81, 220.0, 329.63, 493.88]
+    ganancia = [0.55, 0.75, 0.8, 0.6, 0.45, 0.3]
+    desafines = [(-7, 0.15), (0, 0.5), (6, 0.85)]          # cents y posición en el estéreo
+    brillo = lfo(L, 2, 1.2, 0.7)                             # los armónicos altos se abren y cierran
     out = np.zeros((L, 2))
-    for k, (mult, g) in enumerate(parciales):
-        for c, des in enumerate((-0.11, 0.13)):
-            for d2 in (0.0, 0.07 * (k + 1)):
-                f = round((base * mult + des + d2) / paso) * paso
-                out[:, c] += np.sin(2 * np.pi * f * t + rng.random() * 6.28) * g
-    respira = lfo(L, 2, 0.0, 0.45)[:, None]
-    return out / np.max(np.abs(out)) * respira
+    for f0, g in zip(voces, ganancia):
+        for cents, pan in desafines:
+            f = f0 * 2 ** (cents / 1200)
+            mono = np.zeros(L)
+            for k in range(1, 13):
+                if f * k > 3200:
+                    break
+                amp = 1 / k ** 1.7
+                onda = _seno_periodico(f * k, L, rng.random() * 6.28) * amp
+                mono += onda * (brillo if k > 2 else 1.0)
+            out[:, 0] += mono * g * np.cos(pan * np.pi / 2)
+            out[:, 1] += mono * g * np.sin(pan * np.pi / 2)
+    return out / np.max(np.abs(out))
+
+
+def capa_cristal(L, rng):
+    """Destello agudo: senos puros muy altos que aparecen y desaparecen despacio."""
+    out = np.zeros((L, 2))
+    for i, f in enumerate((1318.5, 1760.0, 1975.5, 2637.0)):
+        for c in range(2):
+            out[:, c] += _seno_periodico(f * (1 + 0.0007 * (c * 2 - 1)), L, rng.random() * 6.28) \
+                * lfo(L, 1 + i % 3, i * 1.9 + c, 0.95) / (1 + i)
+    return out / np.max(np.abs(out))
+
+
+def capa_grave(L, rng):
+    """Grave profundo que se hincha y se recoge."""
+    x = _seno_periodico(36.71, L, 0) + 0.4 * _seno_periodico(73.42, L, 1.0)
+    return np.stack([x, x], 1) * lfo(L, 1, 0.0, 0.6)[:, None] / 1.4
 
 
 def ir_reverb(seg, rng):
@@ -144,12 +173,12 @@ def generar(out):
     os.makedirs(out, exist_ok=True)
     rng = np.random.default_rng(23)
     L = n(BUCLE)
-    ir = ir_reverb(5.5, rng)
+    ir = ir_reverb(7.5, rng)
 
-    aire, zumbido = capa_aire(L, rng), capa_zumbido(L, rng)
-    textura = aire / np.std(aire) * 0.55 + zumbido / np.std(zumbido) * 0.45
-    bed = reverb_circular(textura, ir, 0.6)
-    bed = lp(np.concatenate([bed, bed]), 6500)[L:]   # filtrar sobre dos vueltas para no dejar costura
+    capas = [(capa_pad(L, rng), 0.62), (capa_cristal(L, rng), 0.13), (capa_grave(L, rng), 0.22), (capa_aire(L, rng), 0.12)]
+    textura = sum(c / np.std(c) * g for c, g in capas)
+    bed = reverb_circular(textura, ir, 0.7)
+    bed = lp(np.concatenate([bed, bed]), 7500)[L:]   # filtrar sobre dos vueltas para no dejar costura
     guardar(f'{out}/bed.wav', nivel(bed, NIVELES['bed']))
 
     def tramo(seg, desde=0.0):
@@ -158,14 +187,17 @@ def generar(out):
 
     # Sintonía: el ambiente aparece desde el silencio con un soplo que se abre
     s = soplo(5.5, rng, 0.75)
-    intro = fundido(tramo(7.0), entrada=4.0)
-    intro[:len(s)] += reverb(s, ir, 0.5) / (np.std(s) + 1e-12) * np.std(intro) * 0.8
+    intro = tramo(8.0, 3.0)
+    t = np.arange(len(intro)) / SR
+    intro = lp(intro, 900) * np.clip(1 - t / 4.5, 0, 1)[:, None] + intro * np.clip(t / 4.5, 0, 1)[:, None]
+    intro = fundido(intro, entrada=3.5)
+    intro[:len(s)] += fundido(reverb(s, ir, 0.5), salida=2.0) / (np.std(s) + 1e-12) * np.std(intro) * 0.35
     guardar(f'{out}/intro.wav', nivel(fundido(intro, salida=0.3), NIVELES['intro']))
 
     # Cortinilla (antes de una canción): un soplo corto que sube y se disuelve
     s = soplo(3.6, rng, 0.55)
     st = fundido(tramo(4.2, 5.0), entrada=0.6, salida=1.6) * 0.6
-    st[:len(s)] += reverb(s, ir, 0.45) / (np.std(s) + 1e-12) * np.std(st) * 1.3
+    st[:len(s)] += fundido(reverb(s, ir, 0.45), salida=1.2) / (np.std(s) + 1e-12) * np.std(st) * 1.0
     guardar(f'{out}/stinger.wav', nivel(fundido(st, salida=0.8), NIVELES['stinger']))
 
     # Cierre: el ambiente crece un poco y se apaga despacio

@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.8.1 · 2026-12-20
+- El fondo de las noticias pasa a ser un pad etéreo y sostenido (`VERSION = etereo-1`), a petición de Pablo y en la
+  línea de los sonidos de arranque de consola de los 2000, pero original. Es un acorde abierto que no cambia
+  (re, la, mi, si), con voces desafinadas por síntesis aditiva y brillo que respira, destellos cristalinos agudos,
+  un grave que se hincha y una reverberación de 7,5 s. La sintonía se abre desde el silencio, pasando de apagada
+  a brillante.
+
 ## 1.8.0 · 2026-12-20
 - Música de fondo de las noticias nueva (`src/musica.py`, `VERSION = ambiente-1`): ambiente etéreo sin notas ni
   ritmo. Aire en bandas que respiran despacio, zumbido grave de parciales puros y reverberación larga. Las
