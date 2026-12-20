@@ -65,7 +65,7 @@ python3 -m unittest discover -s tests
 
 `construir` hace, en orden: descargar la voz y generar la música (caché), leer favoritas (issues),
 verificar novedades en YouTube y añadirlas a la bolsa, elegir canciones y verificar que se pueden
-reproducir (sustituye las caídas), generar los bloques de noticias, escribir `sesion.json`, validar
+reproducir (sustituye las caídas) junto con 3 reservas por canción para el botón «Otra», generar los bloques de noticias, escribir `sesion.json`, validar
 (formato, audios presentes, volumen entre -16,5 y -11,5 LUFS, duraciones) y **cifrar**: en la
 carpeta web solo quedan `sesion.enc` y `audio/*.bin`. La copia legible queda en `.build/publicada/`.
 

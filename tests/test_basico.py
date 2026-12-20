@@ -137,6 +137,7 @@ class TestConfigWeb(unittest.TestCase):
         cid = '123456789012-abc123def456.apps.googleusercontent.com'
         self.assertEqual(config_web({'youtube': {'client_id': cid, 'lista': 'PLx'}}),
                          {'youtube': {'client_id': cid, 'lista': 'PLx'}})
+        self.assertEqual(config_web({'youtube': {'client_id': cid, 'activo': False}}), {})
 
 if __name__ == '__main__':
     unittest.main()

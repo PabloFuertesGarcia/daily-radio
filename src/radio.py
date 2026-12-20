@@ -241,6 +241,8 @@ def cmd_noticias(a, d):
 def config_web(perfil):
     """Ajustes que viajan cifrados dentro de sesion.json (no se publican en claro)."""
     yt = (perfil or {}).get('youtube') or {}
+    if yt.get('activo') is False:
+        return {}
     cid = str(yt.get('client_id') or '').strip()
     if not re.fullmatch(r'[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com', cid):
         return {}

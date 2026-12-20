@@ -73,6 +73,11 @@ Solo hace falta una vez. Lo hace Pablo con la cuenta donde tiene sus listas.
 5. Copia el ID de cliente (termina en `.apps.googleusercontent.com`) en `perfil.yaml → youtube.client_id`
    y vuelve a generar la sesión (`montar`, `validar`, `cifrar`). No es secreto, pero viaja cifrado igualmente.
 
+Si Google responde **«Acceso bloqueado… 403 access_denied»**: la app está en pruebas y la cuenta no es usuaria
+de prueba. Añádela en «Google Auth Platform → Público → Usuarios de prueba» o pulsa «Publicar app» (sigue siendo
+solo para ti; Google enseña el aviso de app no verificada). Luego pon `youtube.activo: true` en `perfil.yaml`
+(o borra la línea): la siguiente sesión ya trae el botón.
+
 Límites: el permiso dura unos 60 minutos. Como la app no está verificada, Google muestra un aviso la primera vez.
 Cada canción guardada consume 50 de las 10.000 unidades diarias gratuitas de la API.
 

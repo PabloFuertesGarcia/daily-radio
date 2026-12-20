@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.5.1 · 2026-12-20
+- `perfil.yaml → youtube.activo: false` oculta «Guardar ♡ en YouTube» sin borrar el ID de cliente. Pausado hasta
+  que Google deje entrar (error 403 access_denied: app en pruebas sin la cuenta como usuario de prueba).
+- RUNBOOK: `construir` también prepara las reservas de «Otra».
+
 ## 1.5.0 · 2026-12-20
 - Botón «Otra»: cambia la canción que suena por otra del mismo estilo sin pasar al bloque siguiente. Cada canción
   trae 3 reservas (`seleccion.reservas`, mismas reglas de pesos e historial, sin repetir artistas, verificadas en
