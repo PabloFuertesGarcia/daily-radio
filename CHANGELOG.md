@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.6.0 · 2026-12-20
+- Diseño minimalista para no distraer: fuera el dial, el vídeo y la portada. El centro de la pantalla es un
+  **cronómetro de descanso** (1:00, 1:30, 2:00 o 3:00; se toca al acabar la serie). Al llegar a cero pita y vibra,
+  y sigue contando en positivo. El pitido va programado con el reloj de audio para sonar con la pantalla apagada.
+  La duración elegida y el descanso en curso sobreviven a una recarga.
+- Reproductor fijo abajo (título, Otra, ♡ y mandos). La lista de la sesión, las favoritas, YouTube y «mantener la
+  pantalla encendida» pasan a un panel que se abre desde la cabecera o tocando la canción.
+- Los reproductores de YouTube siguen funcionando, pero fuera de la vista.
+
 ## 1.5.1 · 2026-12-20
 - `perfil.yaml → youtube.activo: false` oculta «Guardar ♡ en YouTube» sin borrar el ID de cliente. Pausado hasta
   que Google deje entrar (error 403 access_denied: app en pruebas sin la cuenta como usuario de prueba).

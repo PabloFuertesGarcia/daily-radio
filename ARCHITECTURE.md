@@ -87,6 +87,9 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 La web reproduce en orden; si un vídeo falla prueba `alt`, luego una reserva, y si no, salta. «Otra» cambia la
 canción que suena por la siguiente reserva de su hueco (el cambio se recuerda en `localStorage` si se recarga).
 
+Pantalla: cronómetro de descanso en el centro, reproductor fijo abajo y un panel (`<dialog>`) con la lista, las
+favoritas y los ajustes. Los reproductores de YouTube están fuera de la vista (`.videos`).
+
 Reproducción: hay **dos reproductores de YouTube** que se turnan. Mientras uno suena, el otro carga la canción
 siguiente pausada y en silencio (a los 8 s de empezar la actual, o al empezar un bloque de noticias). En el paso
 canción → canción entra la precargada y la anterior se apaga en 2,5 s (fundido cruzado). Con la pantalla

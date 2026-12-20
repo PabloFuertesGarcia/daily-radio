@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radio Gym</title>
 <meta name="theme-color" content="#1b1f4b">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,90 +11,91 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* Madrugada en Madrid: cielo índigo antes del amanecer, el sol y las farolas como acento. */
+/* Madrugada en Madrid: índigo antes del amanecer; el amarillo solo para lo que se toca. */
 :root{
   --cielo:#1b1f4b; --capa:#262b63; --linea:#3a4085;
   --tinta:#f3f1ff; --suave:#b3b6e0;
   --sol:#ffc14d; --voz:#7fd8e8; --corazon:#ff5c8a;
+  --barra:188px;
 }
 *{box-sizing:border-box;min-width:0}
 html{background:var(--cielo)}
-body{margin:0;color:var(--tinta);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;
-  background:radial-gradient(120% 60% at 50% 0%,#2a2f6e 0%,var(--cielo) 60%) fixed;min-height:100vh}
-main{max-width:560px;margin:0 auto;padding:18px 18px 56px}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+body{margin:0;color:var(--tinta);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;background:var(--cielo);min-height:100dvh}
+main{max-width:560px;margin:0 auto;padding:0 18px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,summary:focus-visible,label:focus-within{outline:3px solid var(--sol);outline-offset:3px;border-radius:10px}
 button[hidden],[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* Cabecera */
-header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
-h1{font:800 26px/1 Syne,sans-serif;margin:0;letter-spacing:-.01em}
-#fecha{color:var(--suave);font-size:15px;text-align:right}
+/* Los reproductores de YouTube suenan fuera de la vista: no hay vídeo que mirar */
+.videos{position:fixed;left:-480px;top:0;width:320px;height:180px;pointer-events:none}
+.videos iframe,.videos div{width:320px;height:180px}
 
-/* Dial: la sesión entera como la escala de una radio */
-.dial{position:relative;height:84px;padding:0 2px;margin:4px 0 6px;border-bottom:2px solid var(--linea)}
-.barras{display:flex;align-items:flex-end;gap:3px;height:100%}
-.barras button{display:block;height:var(--h);border-radius:4px 4px 0 0;background:var(--linea);padding:0;transition:background .2s}
-.barras button.voz{background:var(--voz);opacity:.55;border-radius:3px 3px 0 0}
-.barras button.hecho{background:#4b5299}
-.barras button.voz.hecho{opacity:.3}
-.barras button.ahora{background:var(--sol)}
-.barras button.voz.ahora{background:var(--voz);opacity:1}
-.aguja{position:absolute;top:-6px;bottom:-8px;width:2px;background:var(--tinta);left:0;transition:left .5s linear;pointer-events:none}
-.aguja::after{content:"";position:absolute;bottom:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--tinta)}
-.escala{display:flex;justify-content:space-between;color:var(--suave);font-size:14px;margin-bottom:18px}
+#app{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(var(--barra) + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0 0}
+h1{font:800 18px/1 Syne,sans-serif;margin:0;color:var(--suave)}
+.abrir{display:flex;align-items:center;gap:8px;color:var(--suave);font-size:15px;padding:10px 0 10px 12px;font-variant-numeric:tabular-nums}
+.abrir svg{width:22px;height:22px;fill:currentColor}
 
-/* Ahora suena */
-.ahora-suena{display:grid;gap:12px}
-.pantalla{position:relative;aspect-ratio:16/9;width:100%;border-radius:14px;overflow:hidden;background:#0f1236}
-.pantalla #yt,.pantalla #yt2,.pantalla iframe{position:absolute;inset:0;width:100%;height:100%}
-.antena{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;background:radial-gradient(80% 90% at 50% 100%,#2f6f86 0%,#0f1236 70%)}
-.antena .onda{display:flex;gap:5px;align-items:center;height:70px}
-.antena .onda i{width:7px;border-radius:4px;background:var(--voz);animation:hablar 1.1s ease-in-out infinite}
-@keyframes hablar{0%,100%{height:14%}50%{height:100%}}
-.antena p{margin:0;font:700 15px Syne,sans-serif;color:var(--voz)}
-.portada{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:radial-gradient(90% 80% at 50% 110%,#ff9f43 0%,#6b3e7a 45%,#1b1f4b 85%)}
-.portada b{font:800 clamp(26px,7vw,40px)/1.05 Syne,sans-serif;max-width:12ch}
+/* Cronómetro de descanso: el centro de la pantalla */
+.descanso{flex:1;display:grid;place-items:center;align-content:center;gap:22px;padding:12px 0 20px}
+.crono{position:relative;width:min(78vw,320px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;align-content:center;gap:2px}
+.crono svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.crono circle{fill:none;stroke-width:3.2}
+.crono .fondo{stroke:var(--capa)}
+.crono .avance{stroke:var(--sol);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.crono.parado .avance{stroke:transparent}
+.crono.pasado .avance{stroke:var(--voz)}
+#cronoTxt{position:relative;font:800 clamp(64px,21vw,96px)/1 Syne,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.crono.pasado #cronoTxt{color:var(--voz)}
+#cronoAyuda{position:relative;color:var(--suave);font-size:16px}
+.crono:active{transform:scale(.985)}
+.tiempos{display:flex;gap:8px;justify-content:center}
+.tiempos button{min-width:64px;height:44px;padding:0 12px;border-radius:22px;color:var(--suave);font-variant-numeric:tabular-nums}
+.tiempos button[aria-pressed="true"]{background:var(--capa);color:var(--tinta);font-weight:700}
+#cronoParar{color:var(--suave);font-size:15px;padding:8px 16px;min-height:40px}
 
-.ficha{display:flex;gap:14px;align-items:flex-start}
-.ficha>div{flex:1}
-#kind{color:var(--sol);font-size:15px;font-weight:700}
-#title{font:700 clamp(24px,6.4vw,32px)/1.1 Syne,sans-serif;margin:2px 0 4px;overflow-wrap:anywhere}
-#artist{color:var(--suave)}
-.like{flex:none;width:58px;height:58px;border-radius:50%;background:var(--capa);font-size:28px;line-height:1;display:grid;place-items:center;transition:transform .15s}
-.like.on{background:var(--corazon);color:#fff}
-.like:active{transform:scale(.9)}
-.acciones{display:flex;gap:10px;flex:none}
-.otra{height:58px;padding:0 18px 0 14px;border-radius:29px;background:var(--capa);font-weight:700;font-size:17px;display:flex;align-items:center;gap:7px;transition:transform .15s}
-.otra svg{width:22px;height:22px;fill:currentColor}
-.otra:active{transform:scale(.94)}
-.otra:disabled{opacity:.35}
-
-.progreso{display:grid;gap:4px}
-.pista{height:6px;border-radius:3px;background:var(--linea);overflow:hidden}
+/* Reproductor fijo abajo */
+.reproductor{position:fixed;left:0;right:0;bottom:0;background:#151940;border-top:1px solid var(--linea);padding:0 0 calc(12px + env(safe-area-inset-bottom))}
+.reproductor>div,.reproductor>p{max-width:560px;margin-left:auto;margin-right:auto;padding-left:18px;padding-right:18px}
+.pista{height:3px;background:var(--linea);padding:0!important;max-width:none!important}
 .pista i{display:block;height:100%;width:0;background:var(--tinta);transition:width .5s linear}
-.tiempos{display:flex;justify-content:space-between;color:var(--suave);font-size:14px;font-variant-numeric:tabular-nums}
-
-.mandos{display:grid;grid-template-columns:1fr 1.5fr 1fr;align-items:center;gap:12px;margin-top:4px}
-.mandos button{height:64px;border-radius:18px;background:var(--capa);display:grid;place-items:center}
-.mandos .grande{height:84px;border-radius:26px;background:var(--sol);color:#231a00}
-.mandos button:disabled{opacity:.4;cursor:default}
-.mandos svg{width:30px;height:30px;fill:currentColor}
-.mandos .grande svg{width:38px;height:38px}
-
-#siguiente{margin:2px 0 0;color:var(--suave)}
-#siguiente b{color:var(--tinta);font-weight:700}
-.msg{color:var(--sol);font-size:15px;margin:0}
+.reproductor.voz .pista i{background:var(--voz)}
+.rep-fila{display:flex;align-items:center;gap:10px;padding-top:12px!important}
+.rep-info{flex:1;text-align:left;display:grid;padding:4px 0}
+#title{font:700 18px/1.25 Syne,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artist{color:var(--suave);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reproductor.voz #artist{color:var(--voz)}
+.like,.otra{flex:none;height:48px;border-radius:24px;background:var(--capa);display:grid;place-items:center;transition:transform .15s}
+.like{width:48px;font-size:24px;line-height:1}
+.like.on{background:var(--corazon);color:#fff}
+.otra{display:flex;align-items:center;gap:6px;padding:0 14px 0 11px;font-weight:700;font-size:16px}
+.otra svg{width:20px;height:20px;fill:currentColor}
+.otra:disabled{opacity:.35}
+.like:active,.otra:active{transform:scale(.92)}
+.mandos{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:10px;margin-top:10px}
+.mandos button{height:56px;border-radius:16px;display:grid;place-items:center;color:var(--suave)}
+.mandos .grande{background:var(--sol);color:#231a00}
+.mandos button:disabled{opacity:.35;cursor:default}
+.mandos svg{width:28px;height:28px;fill:currentColor}
+.msg{color:var(--sol);font-size:14px;margin:6px auto 0}
 .msg:empty{display:none}
 
-.interruptor{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--linea);margin-top:8px;color:var(--suave)}
+/* Panel con la sesión, las favoritas y los ajustes */
+.hoja{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;max-height:88dvh;border-radius:20px 20px 0 0;background:var(--cielo);color:var(--tinta)}
+.hoja::backdrop{background:rgba(8,10,30,.6)}
+.hoja>div{max-width:560px;margin:0 auto;padding:6px 18px calc(24px + env(safe-area-inset-bottom))}
+.hoja-cab{position:sticky;top:0;background:var(--cielo);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0 10px;z-index:1}
+.hoja h2{font:800 22px/1.1 Syne,sans-serif;margin:0}
+.hoja-cab small{display:block;color:var(--suave);font-size:15px;font-weight:400;font-family:"Atkinson Hyperlegible",sans-serif;margin-top:2px}
+.cerrar{width:44px;height:44px;border-radius:50%;background:var(--capa);font-size:22px;line-height:1}
+#siguiente{margin:0 0 8px;color:var(--suave)}
+#siguiente b{color:var(--tinta);font-weight:700}
+.interruptor{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--linea);color:var(--suave)}
 .interruptor input{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--linea);position:relative;cursor:pointer;flex:none;transition:background .2s;margin:0}
 .interruptor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--tinta);transition:left .2s}
 .interruptor input:checked{background:var(--sol)}
 .interruptor input:checked::after{left:25px;background:#231a00}
-
-/* Sesión y favoritas */
 details{border-top:1px solid var(--linea)}
 summary{list-style:none;cursor:pointer;padding:16px 0;display:flex;justify-content:space-between;font:700 18px Syne,sans-serif}
 summary::-webkit-details-marker{display:none}
@@ -116,17 +117,17 @@ li.done{opacity:.5}
 #likes .ok{display:block;color:var(--sol);font-size:14px}
 .campo{display:block;color:var(--suave);font-size:15px;margin-top:4px}
 .campo select{display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:10px;background:var(--capa);color:var(--tinta);border:1px solid var(--linea);font:inherit}
-.boton-sec{width:100%;min-height:52px;border-radius:14px;background:var(--capa);font-weight:700}
+.boton-sec{width:100%;min-height:52px;border-radius:14px;background:var(--capa);font-weight:700;margin-bottom:8px}
 .boton-sec:disabled{opacity:.5;cursor:default}
 .nota{color:var(--suave);font-size:15px;margin:8px 0}
-.candado{min-height:70vh;display:grid;place-items:center;align-content:center;gap:14px;text-align:center}
+.pie{color:var(--suave);font-size:14px;margin:14px 0 0}
+.candado{min-height:90dvh;display:grid;place-items:center;align-content:center;gap:14px;text-align:center}
 .candado svg{width:72px;height:72px;fill:none;stroke:var(--sol);stroke-width:1.6}
 .candado h2{font:800 28px/1.1 Syne,sans-serif;margin:0}
 .candado p{color:var(--suave);margin:0;max-width:34ch}
 .candado form{display:grid;gap:10px;width:min(100%,360px);margin-top:8px}
 .candado input{font:inherit;font-size:16px;padding:14px;border-radius:12px;border:1px solid var(--linea);background:var(--capa);color:var(--tinta)}
 .candado .boton-sec{background:var(--sol);color:#231a00}
-footer{margin-top:22px;color:var(--suave);font-size:14px;border-top:1px solid var(--linea);padding-top:16px}
 </style>
 </head>
 <body>
@@ -141,83 +142,77 @@ footer{margin-top:22px;color:var(--suave);font-size:14px;border-top:1px solid va
     </form>
   </section>
   <div id="app" hidden>
-  <header>
-    <h1>Radio Gym</h1>
-    <div id="fecha">Cargando…</div>
-  </header>
+    <header>
+      <h1>Radio Gym</h1>
+      <button class="abrir" id="abrirHoja" aria-haspopup="dialog"><span id="posicion">La sesión de hoy</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h12v2H3z"/></svg></button>
+    </header>
 
-  <div class="dial" aria-label="Recorrido de la sesión">
-    <div class="barras" id="barras"></div>
-    <div class="aguja" id="aguja" aria-hidden="true"></div>
-  </div>
-  <div class="escala"><span id="posicion">—</span><span id="restante"></span></div>
+    <section class="descanso" aria-label="Cronómetro de descanso">
+      <button class="crono parado" id="crono" aria-describedby="cronoAyuda">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fondo" cx="50" cy="50" r="46"/><circle class="avance" id="cronoAro" cx="50" cy="50" r="46"/></svg>
+        <span id="cronoTxt" aria-live="off">1:30</span>
+        <span id="cronoAyuda">Toca al acabar la serie</span>
+      </button>
+      <div class="tiempos" id="tiempos" role="group" aria-label="Duración del descanso"></div>
+      <button id="cronoParar" hidden>Parar el descanso</button>
+    </section>
 
-  <section class="ahora-suena" aria-live="polite">
-    <div class="pantalla">
-      <div id="yt"></div><div id="yt2"></div>
-      <div class="antena" id="antena" hidden>
-        <div class="onda" aria-hidden="true"><i></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.1s"></i><i style="animation-delay:.25s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.05s"></i><i style="animation-delay:.35s"></i></div>
-        <p>En antena</p>
-      </div>
-      <div class="portada" id="portada"><b id="portadaTxt">Buenos días</b></div>
-    </div>
-
-    <div class="ficha">
-      <div>
-        <div id="kind">Listo para empezar</div>
-        <div id="title">Dale al play cuando empieces a calentar</div>
-        <div id="artist">Música y noticias seguidas, sin tocar nada más</div>
-      </div>
-      <div class="acciones">
+    <section class="reproductor" id="reproductor" aria-label="Reproductor">
+      <div class="pista"><i id="barra"></i></div>
+      <div class="rep-fila">
+        <button class="rep-info" id="abrirHoja2" aria-haspopup="dialog" aria-label="Ver la sesión de hoy">
+          <span id="title">Dale al play cuando empieces a calentar</span>
+          <span id="artist">Música y noticias seguidas</span>
+        </button>
         <button class="otra" id="otra" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>Otra</button>
         <button class="like" id="like" hidden aria-pressed="false" aria-label="Me gusta esta canción">♡</button>
       </div>
-    </div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+      <div class="mandos">
+        <button id="prev" disabled aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="grande" id="play" aria-label="Empezar sesión"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4v16l13-8z"/></svg></button>
+        <button id="skip" disabled aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+    </section>
 
-    <div class="progreso" id="progreso" hidden>
-      <div class="pista"><i id="barra"></i></div>
-      <div class="tiempos"><span id="t1">0:00</span><span id="t2">0:00</span></div>
-    </div>
+    <dialog class="hoja" id="hoja" aria-labelledby="resumenSesion">
+      <div>
+        <div class="hoja-cab">
+          <h2><span id="resumenSesion">La sesión de hoy</span><small id="fecha"></small></h2>
+          <button class="cerrar" id="cerrarHoja" aria-label="Cerrar">×</button>
+        </div>
+        <p id="siguiente"></p>
+        <p class="nota" id="restante"></p>
+        <button class="boton-sec" id="restart" hidden>Empezar desde el principio</button>
+        <ol id="list"></ol>
 
-    <div class="mandos">
-      <button id="prev" disabled aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-      <button class="grande" id="play" aria-label="Empezar sesión"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4v16l13-8z"/></svg></button>
-      <button id="skip" disabled aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-    </div>
-    <button class="boton-sec" id="restart" hidden>Empezar desde el principio</button>
-    <p id="siguiente"></p>
-    <p class="msg" id="msg"></p>
+        <details id="likesBox" hidden>
+          <summary><span id="resumenLikes">Te gustaron</span></summary>
+          <p class="nota" id="likesNota">Ábrelas después de entrenar para guardarlas en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.</p>
+          <ul id="likes"></ul>
+          <div id="ytBox" hidden>
+            <p class="nota" id="ytEstado"></p>
+            <label class="campo" id="ytCampo" hidden>Lista donde guardarlas<select id="ytLista"></select></label>
+            <button class="boton-sec" id="ytBtn">Conectar con YouTube</button>
+          </div>
+          <button class="boton-sec" id="send">Enviar favoritas a la radio</button>
+          <p class="nota" id="sendHint"></p>
+        </details>
 
-    <label class="interruptor">Mantener la pantalla encendida<input type="checkbox" id="wake"></label>
-  </section>
-
-  <details id="sesionBox">
-    <summary><span id="resumenSesion">La sesión de hoy</span></summary>
-    <ol id="list"></ol>
-  </details>
-
-  <details id="likesBox" hidden>
-    <summary><span id="resumenLikes">Te gustaron</span></summary>
-    <p class="nota" id="likesNota">Ábrelas después de entrenar para guardarlas en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.</p>
-    <ul id="likes"></ul>
-    <div id="ytBox" hidden>
-      <p class="nota" id="ytEstado"></p>
-      <label class="campo" id="ytCampo" hidden>Lista donde guardarlas<select id="ytLista"></select></label>
-      <button class="boton-sec" id="ytBtn">Conectar con YouTube</button>
-    </div>
-    <button class="boton-sec" id="send">Enviar favoritas a la radio</button>
-    <p class="nota" id="sendHint"></p>
-  </details>
-
-  <footer>Nueva sesión de lunes a viernes hacia las 6:15. Para tenerla a un toque, añade esta página a la pantalla de inicio desde el menú del navegador.</footer>
+        <label class="interruptor">Mantener la pantalla encendida<input type="checkbox" id="wake"></label>
+        <p class="pie">Nueva sesión de lunes a viernes hacia las 6:15.</p>
+      </div>
+    </dialog>
   </div>
+  <div class="videos" aria-hidden="true"><div id="yt"></div><div id="yt2"></div></div>
   <audio id="aud" preload="auto"></audio>
 </main>
 
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 {
-const $ = id => document.getElementById(id);
+const NADA = document.createElement('div');
+const $ = id => document.getElementById(id) || NADA; /* un elemento que ya no existe no rompe la radio */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'radiogym-progreso', LKEY = 'radiogym-favoritas', SKEY = 'radiogym-enviadas';
 const REPO_DATOS = 'PabloFuertesGarcia/daily-radio-data';
@@ -255,11 +250,7 @@ function nombre(it) { return it.titulo || (esVoz(it) ? 'Noticias' : 'De tu lista
 function vibrar(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 /* ---------- dial y lista ---------- */
-function renderDial() {
-  $('barras').innerHTML = items.map((it, i) => `<button style="--h:${Math.round(energia(it) * 100)}%;flex:${dur[i]} 1 0"
-    class="${esVoz(it) ? 'voz' : ''} ${i === idx ? 'ahora' : i < idx ? 'hecho' : ''}"
-    aria-label="Ir a ${i + 1}: ${esc(nombre(it))}" data-i="${i}"></button>`).join('');
-}
+function renderDial() {} /* el dial se quitó en el diseño minimalista */
 function renderList() {
   $('list').innerHTML = items.map((it, i) => `<li class="${esVoz(it) ? 'voz' : ''} ${i === idx ? 'cur' : i < idx ? 'done' : ''}">
     <button data-i="${i}"><span class="n">${i + 1}</span>
@@ -269,11 +260,12 @@ function renderList() {
   $('resumenSesion').textContent = `La sesión de hoy: ${canciones} canciones`;
   renderDial();
 }
-for (const box of ['barras', 'list']) {
+for (const box of ['list']) {
   $(box).addEventListener('click', e => {
     const b = e.target.closest('[data-i]');
     if (!b || !items.length) return;
     const i = +b.dataset.i;
+    try { $('hoja').close(); } catch (err) {}
     if (!started) { begin(i, 0); return; }
     go(i, 0);
   });
@@ -462,12 +454,9 @@ function setPlayIcon(playing) {
 }
 function show(it) {
   const voz = esVoz(it);
-  $('kind').textContent = voz ? 'Noticias' : (it.nota || 'Canción');
   $('title').textContent = it.titulo || 'Cargando canción…';
-  $('artist').textContent = voz ? 'Tu resumen del día' : (it.artista || (it.lista ? 'De tu lista «' + it.lista + '»' : ''));
-  $('antena').hidden = !voz;
-  $('portada').hidden = true;
-  $('progreso').hidden = false;
+  $('artist').textContent = voz ? 'Noticias' : (it.artista || (it.lista ? 'De tu lista «' + it.lista + '»' : ''));
+  $('reproductor').classList.toggle('voz', voz);
   paintLike(it);
   const sig = items[idx + 1];
   $('siguiente').innerHTML = sig ? `Después: <b>${esc(esVoz(sig) ? 'noticias, ' + sig.titulo.toLowerCase() : nombre(sig))}</b>` : 'Es lo último de la sesión.';
@@ -608,10 +597,7 @@ function tick() {
   if (!started || finished || !items[idx]) return;
   const t = currentTime(), d = dur[idx] || 1, tt = Math.min(t, d);
   $('barra').style.width = (tt / d * 100) + '%';
-  $('t1').textContent = mmss(t);
-  $('t2').textContent = '-' + mmss(d - t);
   const antes = dur.slice(0, idx).reduce((a, b) => a + b, 0), total = dur.reduce((a, b) => a + b, 0);
-  $('aguja').style.left = `calc(${(antes + tt) / total * 100}% - 1px)`;
   $('posicion').textContent = `${idx + 1} de ${items.length}`;
   $('restante').textContent = `Quedan ${minutos(total - antes - tt)}`;
   if (esVoz(items[idx]) && 'mediaSession' in navigator && aud.duration) {
@@ -663,15 +649,12 @@ function finish() {
   finished = true;
   stopAll();
   const canciones = items.filter(it => !esVoz(it)).length, total = dur.reduce((a, b) => a + b, 0);
-  $('kind').textContent = 'Sesión terminada';
   $('title').textContent = '¡Buen entreno!';
-  $('artist').textContent = `${canciones} canciones y ${items.length - canciones} bloques de noticias en unos ${Math.round(total / 60)} minutos.` +
-    (likes.length ? ' Abajo tienes las que marcaste con ♡.' : '');
-  $('antena').hidden = true; $('portada').hidden = false; $('portadaTxt').textContent = 'Hecho por hoy';
-  $('progreso').hidden = true; $('like').hidden = true; $('otra').hidden = true; $('siguiente').textContent = '';
+  $('artist').textContent = `${canciones} canciones y ${items.length - canciones} bloques de noticias en unos ${Math.round(total / 60)} minutos.`;
+  $('reproductor').classList.remove('voz'); $('barra').style.width = '100%';
+  $('like').hidden = true; $('otra').hidden = true; $('siguiente').textContent = likes.length ? 'Abajo tienes las que marcaste con ♡.' : '';
   $('skip').disabled = true; setPlayIcon(false); $('msg').textContent = '';
   $('play').setAttribute('aria-label', 'Empezar de nuevo');
-  $('aguja').style.left = 'calc(100% - 1px)';
   $('posicion').textContent = `${items.length} de ${items.length}`;
   $('restante').textContent = 'Completada';
   if (likes.length) $('likesBox').open = true;
@@ -720,6 +703,98 @@ function otra() {
   if (ytReady) { soltarYT(); loadYT(it.id, 0); }
 }
 $('otra').addEventListener('click', otra);
+
+/* ---------- cronómetro de descanso entre series ----------
+   Cuenta atrás desde el tiempo elegido; al llegar a cero pita y vibra y sigue contando en positivo.
+   El pitido se programa con el reloj de audio, así suena a tiempo aunque la pantalla esté apagada. */
+const DKEY = 'radiogym-descanso', DEST = 'radiogym-descanso-activo', OPCIONES = [60, 90, 120, 180];
+const ARO = 2 * Math.PI * 46;
+let durDescanso = OPCIONES.includes(store.get(DKEY, 90)) ? store.get(DKEY, 90) : 90;
+let inicioDescanso = 0, avisado = false, actx = null, pitidos = [];
+const fmtDescanso = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function pintarOpciones() {
+  $('tiempos').innerHTML = OPCIONES.map(s => `<button data-s="${s}" aria-pressed="${s === durDescanso}">${fmtDescanso(s)}</button>`).join('');
+}
+function cancelarPitidos() { pitidos.forEach(o => { try { o.stop(); } catch (e) {} }); pitidos = []; }
+function programarPitidos() {
+  cancelarPitidos();
+  if (!actx) return;
+  const quedan = (inicioDescanso + durDescanso * 1000 - Date.now()) / 1000;
+  if (quedan <= 0) return;
+  const t0 = actx.currentTime + quedan;
+  [0, 0.28].forEach((d, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = i ? 1175 : 880;
+    g.gain.setValueAtTime(0, t0 + d);
+    g.gain.linearRampToValueAtTime(0.35, t0 + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + d + 0.22);
+    o.connect(g).connect(actx.destination);
+    o.start(t0 + d); o.stop(t0 + d + 0.25);
+    pitidos.push(o);
+  });
+}
+function empezarDescanso() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch (e) { actx = null; }
+  inicioDescanso = Date.now(); avisado = false;
+  store.set(DEST, {inicio: inicioDescanso, dur: durDescanso});
+  programarPitidos(); vibrar(15); pintarCrono();
+}
+function pararDescanso() {
+  inicioDescanso = 0; cancelarPitidos(); store.del(DEST); pintarCrono();
+}
+function pintarCrono() {
+  const c = $('crono');
+  if (!inicioDescanso) {
+    c.className = 'crono parado';
+    $('cronoTxt').textContent = fmtDescanso(durDescanso);
+    $('cronoAyuda').textContent = 'Toca al acabar la serie';
+    $('cronoAro').style.strokeDashoffset = ARO;
+    $('cronoParar').hidden = true;
+    c.setAttribute('aria-label', `Empezar descanso de ${fmtDescanso(durDescanso)}`);
+    return;
+  }
+  const pasados = (Date.now() - inicioDescanso) / 1000, quedan = durDescanso - pasados;
+  $('cronoParar').hidden = false;
+  if (quedan > 0) {
+    c.className = 'crono';
+    $('cronoTxt').textContent = fmtDescanso(Math.ceil(quedan));
+    $('cronoAyuda').textContent = 'Descansa';
+    $('cronoAro').style.strokeDashoffset = ARO * (1 - quedan / durDescanso);
+    c.setAttribute('aria-label', 'Reiniciar el descanso');
+  } else {
+    if (!avisado) { avisado = true; if (!document.hidden) vibrar([180, 90, 180]); }
+    if (-quedan > 600) { pararDescanso(); return; }
+    c.className = 'crono pasado';
+    $('cronoTxt').textContent = '+' + fmtDescanso(Math.floor(-quedan));
+    $('cronoAyuda').textContent = 'A por la siguiente';
+    $('cronoAro').style.strokeDashoffset = 0;
+    c.setAttribute('aria-label', 'Empezar otro descanso');
+  }
+}
+$('cronoAro').style.strokeDasharray = ARO;
+$('crono').addEventListener('click', empezarDescanso);
+$('cronoParar').addEventListener('click', pararDescanso);
+$('tiempos').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]');
+  if (!b) return;
+  durDescanso = +b.dataset.s; store.set(DKEY, durDescanso);
+  if (inicioDescanso) { avisado = false; store.set(DEST, {inicio: inicioDescanso, dur: durDescanso}); programarPitidos(); }
+  pintarOpciones(); pintarCrono();
+});
+{ const g = store.get(DEST, null); if (g && Date.now() - g.inicio < (g.dur + 600) * 1000) { inicioDescanso = g.inicio; durDescanso = g.dur; avisado = Date.now() - g.inicio > g.dur * 1000; } }
+pintarOpciones(); pintarCrono();
+setInterval(() => { if (inicioDescanso && !document.hidden) pintarCrono(); }, 250);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pintarCrono(); });
+
+/* ---------- panel de la sesión ---------- */
+function abrirHoja() { const h = $('hoja'); if (h.showModal && !h.open) h.showModal(); }
+$('abrirHoja').addEventListener('click', abrirHoja);
+$('abrirHoja2').addEventListener('click', abrirHoja);
+$('cerrarHoja').addEventListener('click', () => $('hoja').close());
+$('hoja').addEventListener('click', e => { if (e.target === $('hoja')) $('hoja').close(); });
 
 /* ---------- mandos ---------- */
 function begin(fromIdx, t) {
@@ -806,7 +881,6 @@ function mostrar(d) {
   if (cambios.fecha === fecha) for (const [i, n] of Object.entries(cambios.n || {})) for (let j = 0; j < n; j++) cambiarDatos(Number(i));
   const f = fecha ? new Date(fecha + 'T12:00:00') : null;
   $('fecha').textContent = f ? f.toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric', month: 'long'}) : '';
-  $('portadaTxt').textContent = d.modo === 'camino' ? 'Para el camino' : 'Buenos días';
   if (!items.length) {
     $('title').textContent = 'Hoy no hay sesión';
     $('artist').textContent = 'La próxima sale de lunes a viernes hacia las 6:15.';
@@ -815,13 +889,13 @@ function mostrar(d) {
   }
   const total = dur.reduce((a, b) => a + b, 0);
   $('posicion').textContent = `${items.length} pistas`;
+  $('siguiente').textContent = d.modo === 'camino' ? 'Sesión para el camino.' : '';
   $('restante').textContent = `Unos ${minutos(total)}`;
   const p = store.get(KEY, null);
   if (p && p.fecha === fecha && p.idx >= 0 && p.idx < items.length && (p.idx > 0 || p.t > 0)) {
     saved = p;
-    $('kind').textContent = 'Lo dejaste aquí';
     $('title').textContent = nombre(items[p.idx]);
-    $('artist').textContent = esVoz(items[p.idx]) ? 'Noticias' : (items[p.idx].artista || '');
+    $('artist').textContent = 'Lo dejaste aquí. Dale al play para seguir.';
     $('play').setAttribute('aria-label', 'Continuar');
     $('restart').hidden = false;
   }
