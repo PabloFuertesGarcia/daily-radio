@@ -50,6 +50,10 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 - Lo que sí es visible: el código, la documentación y el tamaño/fecha de los archivos.
 - Rotar la clave: ver MANTENIMIENTO.md.
 
+- **Guardar en YouTube:** si la sesión trae `youtube.client_id`, la web carga Google Identity Services y,
+  cuando Pablo conecta, guarda cada ♡ en la lista que haya elegido (YouTube Data API). El permiso solo
+  vive en memoria; la cola de pendientes y la lista elegida se guardan en `localStorage`.
+
 ## Datos (repo privado `daily-radio-data`)
 
 | Fichero | Quién lo escribe | Contenido |

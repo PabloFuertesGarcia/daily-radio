@@ -108,6 +108,9 @@ li.cur .n{color:var(--sol)}
 li.done{opacity:.5}
 #likes li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 6px}
 #likes a{color:var(--sol);font-weight:700;flex:none;padding:8px 0}
+#likes .ok{display:block;color:var(--sol);font-size:14px}
+.campo{display:block;color:var(--suave);font-size:15px;margin-top:4px}
+.campo select{display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:10px;background:var(--capa);color:var(--tinta);border:1px solid var(--linea);font:inherit}
 .boton-sec{width:100%;min-height:52px;border-radius:14px;background:var(--capa);font-weight:700}
 .boton-sec:disabled{opacity:.5;cursor:default}
 .nota{color:var(--suave);font-size:15px;margin:8px 0}
@@ -187,8 +190,13 @@ footer{margin-top:22px;color:var(--suave);font-size:14px;border-top:1px solid va
 
   <details id="likesBox" hidden>
     <summary><span id="resumenLikes">Te gustaron</span></summary>
-    <p class="nota">Ábrelas después de entrenar para guardarlas en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.</p>
+    <p class="nota" id="likesNota">Ábrelas después de entrenar para guardarlas en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.</p>
     <ul id="likes"></ul>
+    <div id="ytBox" hidden>
+      <p class="nota" id="ytEstado"></p>
+      <label class="campo" id="ytCampo" hidden>Lista donde guardarlas<select id="ytLista"></select></label>
+      <button class="boton-sec" id="ytBtn">Conectar con YouTube</button>
+    </div>
     <button class="boton-sec" id="send">Enviar favoritas a la radio</button>
     <p class="nota" id="sendHint"></p>
   </details>
@@ -268,7 +276,8 @@ function pendientes() { const env = store.get(SKEY, []); return likes.filter(l =
 function renderLikes() {
   $('likesBox').hidden = !likes.length;
   $('resumenLikes').textContent = `Te gustaron: ${likes.length}`;
-  $('likes').innerHTML = likes.map(l => `<li><span class="t">${esc(l.titulo)}<small>${esc(l.artista)}</small></span>
+  const enYT = store.get(YG, []);
+  $('likes').innerHTML = likes.map(l => `<li><span class="t">${esc(l.titulo)}<small>${esc(l.artista)}</small>${enYT.includes(l.id) ? '<span class="ok">Guardada en tu lista de YouTube</span>' : ''}</span>
     <a href="https://music.youtube.com/watch?v=${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Abrir en YouTube Music</a></li>`).join('');
   const n = pendientes().length;
   $('send').disabled = !n;
@@ -289,6 +298,7 @@ $('like').addEventListener('click', () => {
   likes = isLiked(it) ? likes.filter(l => l.id !== it.id)
     : [{id: it.id, titulo: it.titulo || 'Canción', artista: it.artista || ''}, ...likes].slice(0, 50);
   store.set(LKEY, likes);
+  ytMarcar(it.id, isLiked(it));
   vibrar(isLiked(it) ? 25 : 10);
   paintLike(it); renderLikes();
 });
@@ -302,6 +312,136 @@ $('send').addEventListener('click', () => {
   store.set(SKEY, [...store.get(SKEY, []), ...p.map(l => l.id)]);
   $('sendHint').textContent = 'Se ha abierto GitHub. Pulsa «Create» para enviarlas.';
   renderLikes();
+});
+
+/* ---------- guardar en tu lista de YouTube (YouTube Data API, el permiso vive solo en esta pestaña) ---------- */
+const YQ = 'radiogym-yt-pendientes', YG = 'radiogym-yt-guardadas', YL = 'radiogym-yt-lista';
+const API_YT = 'https://www.googleapis.com/youtube/v3/', NUEVA = '__nueva__', TITULO_NUEVA = 'Radio Gym ♡';
+let cfgYT = null, ytCliente = null, ytToken = null, ytCaduca = 0, ytListas = null;
+let ytEligiendo = false, ytOcupado = false, ytAviso = '';
+function ytVivo() { return !!ytToken && Date.now() < ytCaduca - 60000; }
+function ytLista() { return store.get(YL, null) || (cfgYT && cfgYT.lista ? {id: cfgYT.lista, titulo: 'tu lista'} : null); }
+function ytAvisar(t) { ytAviso = t; renderYT(); }
+function iniciarYT(cfg) {
+  cfgYT = cfg && cfg.client_id ? cfg : null;
+  renderYT();
+  if (!cfgYT || ytCliente) return;
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client';
+  s.onload = () => {
+    ytCliente = google.accounts.oauth2.initTokenClient({
+      client_id: cfgYT.client_id,
+      scope: 'https://www.googleapis.com/auth/youtube',
+      callback: r => {
+        if (r.error || !r.access_token) { ytAvisar('Google no ha dado permiso. Vuelve a intentarlo.'); return; }
+        ytToken = r.access_token; ytCaduca = Date.now() + (Number(r.expires_in) || 3600) * 1000; ytAviso = '';
+        if (!ytLista()) { ytEligiendo = true; ytCargarListas(); } else ytEnviar();
+      },
+      error_callback: e => ytAvisar(e && e.type === 'popup_closed' ? 'Se cerró la ventana de Google sin conectar.'
+        : 'No se ha abierto la ventana de Google. Revisa que el navegador no bloquee ventanas emergentes.')
+    });
+    renderYT();
+  };
+  s.onerror = () => ytAvisar('No se ha podido cargar el acceso de Google. Comprueba la conexión.');
+  document.head.appendChild(s);
+}
+async function ytApi(metodo, ruta, cuerpo) {
+  const r = await fetch(API_YT + ruta, {method: metodo,
+    headers: {Authorization: 'Bearer ' + ytToken, 'Content-Type': 'application/json'},
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined});
+  const data = await r.json().catch(() => ({}));
+  const motivo = (((data.error || {}).errors || [])[0] || {}).reason || '';
+  if (r.status === 401) { ytToken = null; }
+  return {ok: r.ok, status: r.status, data, motivo};
+}
+async function ytCargarListas() {
+  ytAvisar('Cargando tus listas…');
+  const r = await ytApi('GET', 'playlists?part=snippet&mine=true&maxResults=50');
+  if (!r.ok) { ytEligiendo = false; ytAvisar(r.status === 401 ? 'El permiso ha caducado. Conecta de nuevo.' : 'No se han podido leer tus listas de YouTube.'); return; }
+  ytListas = (r.data.items || []).map(p => ({id: p.id, titulo: p.snippet.title}));
+  ytAviso = '';
+  renderYT();
+}
+async function ytElegir() {
+  const v = $('ytLista').value;
+  if (v === NUEVA) {
+    ytAvisar('Creando la lista…');
+    const r = await ytApi('POST', 'playlists?part=snippet,status', {
+      snippet: {title: TITULO_NUEVA, description: 'Canciones marcadas con ♡ en Radio Gym.'}, status: {privacyStatus: 'private'}});
+    if (!r.ok) { ytAvisar('No se ha podido crear la lista en YouTube.'); return; }
+    store.set(YL, {id: r.data.id, titulo: TITULO_NUEVA});
+  } else {
+    const l = (ytListas || []).find(x => x.id === v);
+    if (!l) return;
+    store.set(YL, l);
+  }
+  ytEligiendo = false; ytAviso = '';
+  ytEnviar();
+}
+function ytMarcar(id, gusta) {
+  if (!cfgYT) return;
+  let cola = store.get(YQ, []);
+  if (gusta && !store.get(YG, []).includes(id) && !cola.includes(id)) cola.push(id);
+  if (!gusta) cola = cola.filter(x => x !== id);
+  store.set(YQ, cola);
+  if (gusta && ytVivo() && ytLista()) ytEnviar(); else renderYT();
+}
+async function ytEnviar() {
+  const lista = ytLista();
+  if (ytOcupado || !lista || !ytVivo()) { renderYT(); return; }
+  ytOcupado = true; renderYT();
+  try {
+    for (const id of store.get(YQ, [])) {
+      const r = await ytApi('POST', 'playlistItems?part=snippet',
+        {snippet: {playlistId: lista.id, resourceId: {kind: 'youtube#video', videoId: id}}});
+      if (r.ok || r.motivo === 'videoNotFound') {
+        store.set(YQ, store.get(YQ, []).filter(x => x !== id));
+        if (r.ok) store.set(YG, [...store.get(YG, []), id].slice(-500));
+        renderLikes();
+        continue;
+      }
+      if (r.status === 401) { ytAviso = 'El permiso de Google ha caducado. Toca el botón para seguir guardando.'; break; }
+      if (r.motivo === 'playlistNotFound') { store.set(YL, null); ytEligiendo = true; ytAviso = 'Esa lista ya no existe. Elige otra.'; ytCargarListas(); break; }
+      if (r.motivo === 'quotaExceeded') { ytAviso = 'YouTube ha llegado al límite de hoy. Se guardarán mañana.'; break; }
+      ytAviso = 'YouTube no ha dejado guardar una canción. Se queda pendiente.'; break;
+    }
+  } catch (e) { ytAviso = 'Sin conexión con YouTube. Las canciones quedan pendientes.'; }
+  ytOcupado = false;
+  renderYT();
+}
+function renderYT() {
+  $('ytBox').hidden = !cfgYT;
+  $('likesNota').textContent = cfgYT
+    ? 'Con ♡ se guardan también en tu lista de YouTube, que ves en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.'
+    : 'Ábrelas después de entrenar para guardarlas en YouTube Music. Al enviarlas a la radio, sus artistas sonarán más.';
+  if (!cfgYT) return;
+  const n = store.get(YQ, []).length, lista = ytLista(), btn = $('ytBtn');
+  const eligiendo = ytVivo() && ytEligiendo && ytListas;
+  $('ytCampo').hidden = !eligiendo;
+  if (eligiendo) {
+    const previa = (lista && lista.id) || (ytListas.find(l => l.titulo === TITULO_NUEVA) || {}).id || NUEVA;
+    $('ytLista').innerHTML = ytListas.map(l => `<option value="${esc(l.id)}">${esc(l.titulo)}</option>`).join('') +
+      `<option value="${NUEVA}">Crear una lista nueva: ${esc(TITULO_NUEVA)}</option>`;
+    $('ytLista').value = previa;
+  }
+  let estado;
+  if (ytOcupado) estado = `Guardando en «${lista.titulo}»…`;
+  else if (ytAviso) estado = ytAviso;
+  else if (eligiendo) estado = 'Elige en qué lista de YouTube se guardan las canciones que marques con ♡.';
+  else if (!ytVivo()) estado = n ? `${n} pendiente${n > 1 ? 's' : ''} de guardar en YouTube.` : (lista ? `Las ♡ van a «${lista.titulo}». Conecta antes de entrenar y se guardan al momento.` : 'Conecta tu cuenta de YouTube para elegir la lista.');
+  else estado = n ? `${n} pendiente${n > 1 ? 's' : ''}.` : `Conectado. Cada ♡ se guarda en «${lista.titulo}».`;
+  $('ytEstado').textContent = estado;
+  btn.disabled = ytOcupado || (!ytCliente && !ytVivo());
+  if (!ytVivo()) btn.textContent = ytCliente ? (n ? `Guardar ${n} en YouTube` : 'Conectar con YouTube') : 'Cargando acceso de Google…';
+  else if (eligiendo) btn.textContent = 'Usar esta lista';
+  else if (n) btn.textContent = `Guardar ${n} en YouTube`;
+  else btn.textContent = 'Cambiar de lista';
+}
+$('ytBtn').addEventListener('click', () => {
+  if (!ytVivo()) { if (ytCliente) { ytAviso = ''; ytCliente.requestAccessToken({prompt: ''}); } return; }
+  if (ytEligiendo && ytListas) { ytElegir(); return; }
+  if (store.get(YQ, []).length) { ytEnviar(); return; }
+  ytEligiendo = true; ytCargarListas();
 });
 
 /* ---------- reproducción ---------- */
@@ -593,6 +733,7 @@ async function abrir() {
 /* ---------- carga de la sesión ---------- */
 renderLikes();
 function mostrar(d) {
+  iniciarYT(d.youtube);
   items = d.items || [];
   fecha = d.fecha || '';
   dur = items.map(it => esVoz(it) ? 50 : 240);

@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.4.0 · 2026-12-20
+- El ♡ guarda la canción en una lista de YouTube (YouTube Data API, `playlistItems.insert`). El inicio de sesión
+  se hace en el navegador con Google Identity Services y el permiso solo vive en la pestaña. Las ♡ hechas
+  sin conexión quedan en una cola local (`radiogym-yt-pendientes`). Se elige o crea la lista desde la web.
+- `radio.py montar` añade `youtube.client_id` (desde `perfil.yaml`) dentro de `sesion.json`, que se publica cifrado.
+  Nuevo test `TestConfigWeb`.
+
 ## 1.3.2 · 2026-12-19
 - RUNBOOK: paso de «la conversación» (posturas del debate público en las 1–2 noticias más debatidas).
 

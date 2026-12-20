@@ -206,6 +206,18 @@ def cmd_noticias(a, d):
     log(f'{len(rutas)} bloques de noticias generados')
 
 
+def config_web(perfil):
+    """Ajustes que viajan cifrados dentro de sesion.json (no se publican en claro)."""
+    yt = (perfil or {}).get('youtube') or {}
+    cid = str(yt.get('client_id') or '').strip()
+    if not re.fullmatch(r'[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com', cid):
+        return {}
+    cfg = {'client_id': cid}
+    if yt.get('lista'):
+        cfg['lista'] = str(yt['lista']).strip()
+    return {'youtube': cfg}
+
+
 def cmd_montar(a, d=None):
     plan = leer_json(PLAN)
     titulos = (d.perfil.get('noticias', {}).get('titulos_bloques', []) if d else [])
@@ -219,7 +231,8 @@ def cmd_montar(a, d=None):
             items.append({k: p[k] for k in ('tipo', 'id', 'alt', 'titulo', 'artista', 'nota') if p.get(k)})
     fecha = dt.date.fromisoformat(plan['fecha'])
     escribir_json(SESION, {'fecha': plan['fecha'], 'modo': plan['modo'],
-                           'titulo': comun.titulo_sesion(fecha), 'items': items})
+                           'titulo': comun.titulo_sesion(fecha), 'items': items,
+                           **config_web(d.perfil if d else None)})
     log(f'sesion.json escrito con {len(items)} elementos')
 
 

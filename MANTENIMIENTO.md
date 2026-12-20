@@ -61,6 +61,21 @@ python3 src/radio.py construir --data ../daily-radio-data   # o: noticias + mont
 Actualiza `ENLACE.md` en el repo de datos con el enlace nuevo y envíaselo a Pablo. Los navegadores con la
 clave antigua verán el candado y tendrá que entrar una vez con el enlace nuevo.
 
+## Guardar ♡ en YouTube: configurar el acceso de Google
+
+Solo hace falta una vez. Lo hace Pablo con la cuenta donde tiene sus listas.
+1. En https://console.cloud.google.com crea un proyecto (por ejemplo, «Radio Gym»). Es gratis y no pide tarjeta.
+2. En «APIs y servicios → Biblioteca», activa **YouTube Data API v3**.
+3. En «Pantalla de consentimiento de OAuth» (o «Google Auth Platform»), elige el tipo **Externo**, pon un nombre
+   y tu correo, y añade tu cuenta como **usuario de prueba**.
+4. En «Credenciales → Crear credenciales → ID de cliente de OAuth», elige el tipo **Aplicación web** y pon como
+   **origen de JavaScript autorizado** `https://pablofuertesgarcia.github.io`.
+5. Copia el ID de cliente (termina en `.apps.googleusercontent.com`) en `perfil.yaml → youtube.client_id`
+   y vuelve a generar la sesión (`montar`, `validar`, `cifrar`). No es secreto, pero viaja cifrado igualmente.
+
+Límites: el permiso dura unos 60 minutos. Como la app no está verificada, Google muestra un aviso la primera vez.
+Cada canción guardada consume 50 de las 10.000 unidades diarias gratuitas de la API.
+
 ## Mejoras pendientes (backlog)
 
 - Curva de energía por BPM real (ahora se aproxima por género).

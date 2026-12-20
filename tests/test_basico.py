@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 import seleccion  # noqa: E402
-from radio import contexto_bloques, modo_del_dia, validar_sesion  # noqa: E402
+from radio import config_web, contexto_bloques, modo_del_dia, validar_sesion  # noqa: E402
 
 PERFIL = {
     'dias_gimnasio': ['lunes', 'miercoles', 'viernes'], 'dias_camino': ['martes', 'jueves'],
@@ -111,6 +111,15 @@ class Pruebas(unittest.TestCase):
                     open(os.path.join(tmp, it['src']), 'wb').close()
             self.assertEqual(validar_sesion(ruta, comprobar_audio=False), [])
 
+
+
+class TestConfigWeb(unittest.TestCase):
+    def test_youtube(self):
+        self.assertEqual(config_web({}), {})
+        self.assertEqual(config_web({'youtube': {'client_id': 'no-valido'}}), {})
+        cid = '123456789012-abc123def456.apps.googleusercontent.com'
+        self.assertEqual(config_web({'youtube': {'client_id': cid, 'lista': 'PLx'}}),
+                         {'youtube': {'client_id': cid, 'lista': 'PLx'}})
 
 if __name__ == '__main__':
     unittest.main()
