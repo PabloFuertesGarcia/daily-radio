@@ -57,8 +57,8 @@ h1{font:600 17px/1 Outfit,sans-serif;margin:0;color:var(--suave)}
 .crono.pasado #cronoTxt{color:var(--sol)}
 @keyframes parpadeo{50%{opacity:.25}}
 @keyframes latido{50%{opacity:.25}}
-.tiempos{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.tiempos button{min-width:66px;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--linea);color:var(--suave);font-variant-numeric:tabular-nums}
+.tiempos{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.tiempos button{min-width:58px;height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--linea);color:var(--suave);font-variant-numeric:tabular-nums}
 .tiempos button[aria-pressed="true"]{background:var(--capa);border-color:var(--capa);color:var(--tinta);font-weight:600}
 .crono-mandos{display:grid;grid-template-columns:64px auto 64px;align-items:center;gap:22px}
 .crono-sec{width:64px;height:64px;border-radius:50%;background:var(--capa);display:grid;place-items:center}
@@ -748,7 +748,7 @@ $('otra').addEventListener('click', otra);
 /* ---------- temporizador de descanso, al estilo del de Android ----------
    parado → corriendo ⇄ pausado → pasado (cuenta en negativo y pita) → parado.
    El pitido se programa con el reloj de audio para que suene a tiempo aunque la pantalla esté apagada. */
-const DKEY = 'radiogym-descanso', DEST = 'radiogym-descanso-estado', OPCIONES = [60, 90, 120, 180], EXTRA = 30;
+const DKEY = 'radiogym-descanso', DEST = 'radiogym-descanso-estado', OPCIONES = [30, 60, 90, 120, 180], EXTRA = 30;
 const ARO = 2 * Math.PI * 45;
 const ICO_T = {play: '<path d="M8 5v14l11-7z"/>', pausa: '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>', parar: '<path d="M6.5 6.5h11v11h-11z"/>'};
 let durDescanso = OPCIONES.includes(store.get(DKEY, 90)) ? store.get(DKEY, 90) : 90;

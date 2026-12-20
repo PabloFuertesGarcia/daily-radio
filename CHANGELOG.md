@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.8.0 · 2026-12-20
+- Música de fondo de las noticias nueva (`src/musica.py`, `VERSION = ambiente-1`): ambiente etéreo sin notas ni
+  ritmo. Aire en bandas que respiran despacio, zumbido grave de parciales puros y reverberación larga. Las
+  cortinillas pasan a ser soplos de aire. El fondo es un bucle de 32 s sin costura gracias a ruido periódico,
+  frecuencias enteras por bucle y reverberación circular. Tiene menos energía entre 600 y 4000 Hz para no tapar
+  la voz.
+- `preparar` regenera la música si cambia `musica.VERSION`, aunque haya una copia en la caché.
+- Temporizador: nueva opción de 0:30.
+
 ## 1.7.0 · 2026-12-20
 - Temporizador de descanso al estilo del reloj de Android: anillo que se vacía, botón grande de play/pausa/parar,
   pausa con la cifra parpadeando, «+0:30», reinicio y, al acabar, cuenta en negativo con el anillo latiendo y tres

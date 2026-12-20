@@ -75,7 +75,10 @@ def cmd_preparar(a, d=None):
     import voz
     voz.descargar_voz()
     log('voz lista')
-    if not all(os.path.exists(os.path.join(DIR_MUSICA, f'{k}.wav')) for k in ('intro', 'stinger', 'bed', 'outro')):
+    ver = os.path.join(DIR_MUSICA, 'version.txt')
+    actual = open(ver).read().strip() if os.path.exists(ver) else ''
+    if actual != musica.VERSION or not all(os.path.exists(os.path.join(DIR_MUSICA, f'{k}.wav'))
+                                           for k in ('intro', 'stinger', 'bed', 'outro')):
         musica.generar(DIR_MUSICA)
     log('música de fondo lista')
 
