@@ -6,6 +6,7 @@
   sin conexión quedan en una cola local (`radiogym-yt-pendientes`). Se elige o crea la lista desde la web.
 - `radio.py montar` añade `youtube.client_id` (desde `perfil.yaml`) dentro de `sesion.json`, que se publica cifrado.
   Nuevo test `TestConfigWeb`.
+- La caja «Guardar ♡ en YouTube» aparece aunque aún no haya favoritas, para conectar antes de entrenar.
 
 ## 1.3.2 · 2026-12-19
 - RUNBOOK: paso de «la conversación» (posturas del debate público en las 1–2 noticias más debatidas).

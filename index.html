@@ -274,8 +274,9 @@ for (const box of ['barras', 'list']) {
 function isLiked(it) { return !!it && likes.some(l => l.id === it.id); }
 function pendientes() { const env = store.get(SKEY, []); return likes.filter(l => !env.includes(l.id)); }
 function renderLikes() {
-  $('likesBox').hidden = !likes.length;
-  $('resumenLikes').textContent = `Te gustaron: ${likes.length}`;
+  $('likesBox').hidden = !likes.length && !cfgYT;
+  $('resumenLikes').textContent = likes.length ? `Te gustaron: ${likes.length}` : 'Guardar ♡ en YouTube';
+  $('send').hidden = !likes.length;
   const enYT = store.get(YG, []);
   $('likes').innerHTML = likes.map(l => `<li><span class="t">${esc(l.titulo)}<small>${esc(l.artista)}</small>${enYT.includes(l.id) ? '<span class="ok">Guardada en tu lista de YouTube</span>' : ''}</span>
     <a href="https://music.youtube.com/watch?v=${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Abrir en YouTube Music</a></li>`).join('');
@@ -324,7 +325,7 @@ function ytLista() { return store.get(YL, null) || (cfgYT && cfgYT.lista ? {id: 
 function ytAvisar(t) { ytAviso = t; renderYT(); }
 function iniciarYT(cfg) {
   cfgYT = cfg && cfg.client_id ? cfg : null;
-  renderYT();
+  renderLikes(); renderYT();
   if (!cfgYT || ytCliente) return;
   const s = document.createElement('script');
   s.src = 'https://accounts.google.com/gsi/client';
