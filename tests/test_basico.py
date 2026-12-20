@@ -113,6 +113,23 @@ class Pruebas(unittest.TestCase):
 
 
 
+class TestReservas(unittest.TestCase):
+    def test_reservas_del_mismo_genero_sin_repetir(self):
+        p, fecha = pool(), dt.date(2026, 12, 21)
+        plan = seleccion.seleccionar(PERFIL, p, {'sesiones': []}, [], fecha, 'gimnasio')
+        res = seleccion.reservas(plan, PERFIL, p, {'sesiones': []}, fecha, 'gimnasio', n=3)
+        genero = {c['id']: c['genero'] for c in p['canciones']}
+        en_plan = {x for it in plan if it['tipo'] != 'noticias' for x in (it.get('id'), it.get('alt')) if x}
+        todas = [r['id'] for lst in res.values() for r in lst]
+        self.assertEqual(len(todas), len(set(todas)))
+        self.assertFalse(set(todas) & en_plan)
+        for i, lst in res.items():
+            self.assertEqual(len(lst), 3)
+            if plan[i].get('genero') in PERFIL['generos_gimnasio']:
+                self.assertTrue(all(genero[r['id']] == plan[i]['genero'] for r in lst))
+        self.assertEqual(res, seleccion.reservas(plan, PERFIL, p, {'sesiones': []}, fecha, 'gimnasio', n=3))
+
+
 class TestConfigWeb(unittest.TestCase):
     def test_youtube(self):
         self.assertEqual(config_web({}), {})

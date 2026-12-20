@@ -148,3 +148,54 @@ def reemplazar(plan, i, perfil, pool, historial, fecha, modo, favoritas, no_vali
                     'artista': nombre_artistas(c.get('artistas'))})
     plan[i].pop('alt', None)
     return True
+
+
+def reservas(plan, perfil, pool, historial, fecha, modo, favoritas=None, n=3, excluir=()):
+    """Para cada canción del plan, n candidatas del mismo género para el botón «Otra» de la web.
+
+    Mismas reglas que la selección: nada de los últimos días, ni artistas que ya suenan en la sesión,
+    y el mismo peso para artistas clave, favoritas y listas activas. Ninguna reserva se repite."""
+    rng = random.Random(f'{fecha.isoformat()}-{modo}-reservas')
+    pesos = perfil['generos_gimnasio']
+    recientes, _ = _reciente(historial, fecha, perfil.get('no_repetir_dias', 30))
+    clave = {a.lower() for a in perfil.get('artistas_clave', [])}
+    fav = favoritas or {}
+    fav_artistas = {a.lower() for a in fav.get('artistas', [])}
+    fav_ids = set(fav.get('ids', []))
+    activas = set(perfil.get('listas_activas', []))
+    desde_activa = dt.date.fromisoformat(perfil.get('activas_desde', '2026-06-01'))
+
+    def puntuacion(c):
+        p = 1.0
+        arts = {a.lower() for a in c.get('artistas', [])}
+        p *= 2.0 if arts & clave else 1.0
+        p *= 2.0 if arts & fav_artistas else 1.0
+        p *= 3.0 if c['id'] in fav_ids else 1.0
+        p *= 1.5 if set(c.get('listas', [])) & activas else 1.0
+        if c.get('añadida') and dt.date.fromisoformat(c['añadida']) >= desde_activa:
+            p *= 1.5
+        return p
+
+    usados = {x for p in plan if p['tipo'] != 'noticias' for x in (p.get('id'), p.get('alt')) if x} | set(excluir)
+    arts_plan = {a.strip().lower() for p in plan if p['tipo'] != 'noticias'
+                 for a in p.get('artista', '').replace(' & ', ',').split(',') if a.strip()}
+    salida, arts_res = {}, set()
+    for i, p in enumerate(plan):
+        if p['tipo'] == 'noticias':
+            continue
+        generos = [p['genero']] if p.get('genero') in pesos else list(pesos)
+        cands = [c for c in pool['canciones'] if c.get('genero') in generos and c.get('estado', 200) == 200
+                 and c['id'] not in usados and c['id'] not in recientes
+                 and not ({a.lower() for a in c.get('artistas', [])} & (arts_plan | arts_res))]
+        elegidas = []
+        while cands and len(elegidas) < n:
+            c = rng.choices(cands, weights=[puntuacion(x) for x in cands])[0]
+            cands = [x for x in cands if x['id'] != c['id']
+                     and not ({a.lower() for a in x.get('artistas', [])} & {a.lower() for a in c.get('artistas', [])})]
+            usados.add(c['id'])
+            arts_res.update(a.lower() for a in c.get('artistas', []))
+            elegidas.append({'id': c['id'], 'titulo': limpiar_titulo(c.get('titulo'), c.get('artistas')),
+                             'artista': nombre_artistas(c.get('artistas'))})
+        salida[i] = elegidas
+    return salida
+

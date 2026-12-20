@@ -8,7 +8,7 @@ Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
     python3 src/radio.py construir --data ../daily-radio-data       # todo lo demás, con validación
     python3 src/radio.py registrar --data ../daily-radio-data --estado ok
 
-Subcomandos sueltos: preparar, favoritas, novedades, seleccionar, noticias, montar, validar, cifrar,
+Subcomandos sueltos: preparar, favoritas, novedades, seleccionar, reservas, noticias, montar, validar, cifrar,
 registrar, mantenimiento. `construir` termina cifrando: en la carpeta web solo quedan sesion.enc y
 audio/*.bin (la copia legible queda en .build/publicada/). `--fecha AAAA-MM-DD` vale para todos (por defecto, hoy en Madrid).
 """
@@ -170,9 +170,41 @@ def cmd_seleccionar(a, d):
     if malos:
         d.guardar_pool()
         log(f'{len(malos)} vídeos no disponibles marcados en la bolsa')
+    plan = anadir_reservas(plan, d, a.fecha, modo)
     escribir_json(PLAN, {'fecha': a.fecha.isoformat(), 'modo': modo, 'items': plan})
     for p in plan:
         log(f"{p['tipo']:9s} {p.get('bloque', '')}{p.get('genero', '') or ''}  {p.get('artista', '')} – {p.get('titulo', '')}")
+
+
+RESERVAS_POR_CANCION = 3
+
+
+def anadir_reservas(plan, d, fecha, modo):
+    """Añade a cada canción del plan sus reservas para el botón «Otra», ya comprobadas en YouTube."""
+    import seleccion
+    import youtube
+    malos = set()
+    for _ in range(3):
+        res = seleccion.reservas(plan, d.perfil, d.pool, d.historial, fecha, modo, d.favoritas,
+                                 n=RESERVAS_POR_CANCION + 1, excluir=malos)
+        info = youtube.consultar_varios([r['id'] for lst in res.values() for r in lst])
+        nuevos = {r['id'] for lst in res.values() for r in lst
+                  if not youtube.disponible(info.get(r['id'], {'estado': 200}))}
+        if not nuevos:
+            break
+        malos |= nuevos
+    for i, lst in res.items():
+        plan[i]['reservas'] = [r for r in lst if r['id'] not in malos][:RESERVAS_POR_CANCION]
+    total = sum(len(p.get('reservas', [])) for p in plan)
+    log(f'reservas para «Otra»: {total}' + (f' ({len(malos)} descartadas por no estar disponibles)' if malos else ''))
+    return plan
+
+
+def cmd_reservas(a, d):
+    """Añade reservas a un plan ya hecho sin cambiar sus canciones."""
+    plan = leer_json(PLAN)
+    plan['items'] = anadir_reservas(plan['items'], d, dt.date.fromisoformat(plan['fecha']), plan['modo'])
+    escribir_json(PLAN, plan)
 
 
 def contexto_bloques(items):
@@ -228,7 +260,7 @@ def cmd_montar(a, d=None):
             items.append({'tipo': 'noticias', 'src': f'audio/noticias-{b}.mp3',
                           'titulo': p.get('titulo') or (titulos[b - 1] if b <= len(titulos) else f'Noticias {b}')})
         else:
-            items.append({k: p[k] for k in ('tipo', 'id', 'alt', 'titulo', 'artista', 'nota') if p.get(k)})
+            items.append({k: p[k] for k in ('tipo', 'id', 'alt', 'titulo', 'artista', 'nota', 'reservas') if p.get(k)})
     fecha = dt.date.fromisoformat(plan['fecha'])
     escribir_json(SESION, {'fecha': plan['fecha'], 'modo': plan['modo'],
                            'titulo': comun.titulo_sesion(fecha), 'items': items,
@@ -262,6 +294,9 @@ def validar_sesion(ruta_sesion=SESION, comprobar_audio=True):
         elif it.get('tipo') == 'cancion':
             if not re.fullmatch(r'[A-Za-z0-9_-]{11}', it.get('id', '')):
                 errores.append(f'item {i}: id de vídeo no válido')
+            for r in it.get('reservas', []):
+                if not re.fullmatch(r'[A-Za-z0-9_-]{11}', r.get('id', '')):
+                    errores.append(f'item {i}: reserva con id no válido')
         else:
             errores.append(f'item {i}: tipo desconocido')
     return errores
@@ -391,7 +426,7 @@ def cmd_mantenimiento(a, d):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'seleccionar', 'noticias',
-                                        'montar', 'validar', 'cifrar', 'construir', 'registrar', 'mantenimiento'])
+                                        'reservas', 'montar', 'validar', 'cifrar', 'construir', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())
     ap.add_argument('--modo', choices=['gimnasio', 'camino', 'nada'])

@@ -16,6 +16,7 @@
         novedades     verifica en YouTube (oEmbed) → añade a canciones.json
         seleccionar   plantilla + pesos + historial + favoritas → .build/plan.json
                       verifica cada vídeo y sustituye los caídos
+                      + 3 reservas por canción para el botón «Otra» (mismo género, verificadas)
         noticias      guiones → voz → base musical → -14 LUFS → audio/noticias-N.mp3
         montar        → sesion.json
         validar       formato, audios, volumen, duración
@@ -77,11 +78,20 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 {"fecha": "2026-12-21", "modo": "gimnasio", "titulo": "Sesión del lunes 21 de diciembre",
  "items": [
    {"tipo": "noticias", "src": "audio/noticias-1.mp3", "titulo": "Lo esencial"},
-   {"tipo": "cancion", "id": "<11 caracteres>", "alt": "<id de reserva>", "titulo": "…", "artista": "…", "nota": "Calentamiento"}
- ]}
+   {"tipo": "cancion", "id": "<11 caracteres>", "alt": "<id de reserva>", "titulo": "…", "artista": "…", "nota": "Calentamiento",
+    "reservas": [{"id": "…", "titulo": "…", "artista": "…"}]}
+ ],
+ "youtube": {"client_id": "…apps.googleusercontent.com"}}
 ```
 
-La web reproduce en orden; si un vídeo falla prueba `alt` y si no, salta. Si falta `titulo`, lo lee de YouTube al sonar.
+La web reproduce en orden; si un vídeo falla prueba `alt`, luego una reserva, y si no, salta. «Otra» cambia la
+canción que suena por la siguiente reserva de su hueco (el cambio se recuerda en `localStorage` si se recarga).
+
+Reproducción: hay **dos reproductores de YouTube** que se turnan. Mientras uno suena, el otro carga la canción
+siguiente pausada y en silencio (a los 8 s de empezar la actual, o al empezar un bloque de noticias). En el paso
+canción → canción entra la precargada y la anterior se apaga en 2,5 s (fundido cruzado). Con la pantalla
+apagada el navegador frena los temporizadores; entonces el cambio lo dispara el fin del vídeo y la siguiente
+arranca igualmente desde la precarga. Si falta `titulo`, lo lee de YouTube al sonar.
 
 ## Géneros
 

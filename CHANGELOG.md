@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.5.0 · 2026-12-20
+- Botón «Otra»: cambia la canción que suena por otra del mismo estilo sin pasar al bloque siguiente. Cada canción
+  trae 3 reservas (`seleccion.reservas`, mismas reglas de pesos e historial, sin repetir artistas, verificadas en
+  YouTube) que añade `seleccionar`; el subcomando `reservas` las añade a un plan ya hecho. Si un vídeo falla y no
+  hay `alt`, se usa una reserva antes de saltar. Nuevo test `TestReservas`.
+- Precarga entre canciones: dos reproductores de YouTube que se turnan. La siguiente canción queda cargada mientras
+  suena la actual y el paso entre canciones es un fundido cruzado de 2,5 s.
+
 ## 1.4.0 · 2026-12-20
 - El ♡ guarda la canción en una lista de YouTube (YouTube Data API, `playlistItems.insert`). El inicio de sesión
   se hace en el navegador con Google Identity Services y el permiso solo vive en la pestaña. Las ♡ hechas
