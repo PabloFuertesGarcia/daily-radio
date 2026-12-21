@@ -130,6 +130,18 @@ class TestReservas(unittest.TestCase):
         self.assertEqual(res, seleccion.reservas(plan, PERFIL, p, {'sesiones': []}, fecha, 'gimnasio', n=3))
 
 
+class TestVoces(unittest.TestCase):
+    def test_rss_de_youtube(self):
+        import youtube
+        xml = ('<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" '
+               'xmlns="http://www.w3.org/2005/Atom"><title>Canal</title>'
+               '<entry><yt:videoId>Kp_RD-ceai8</yt:videoId><title>Un vídeo</title>'
+               '<published>2026-12-08T17:00:01+00:00</published></entry></feed>')
+        v = youtube.parsear_rss(xml)
+        self.assertEqual([(x['id'], x['titulo'], x['fecha'].date().isoformat()) for x in v],
+                         [('Kp_RD-ceai8', 'Un vídeo', '2026-12-08')])
+
+
 class TestConfigWeb(unittest.TestCase):
     def test_youtube(self):
         self.assertEqual(config_web({}), {})

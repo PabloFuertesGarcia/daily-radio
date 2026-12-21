@@ -81,7 +81,8 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
    {"tipo": "cancion", "id": "<11 caracteres>", "alt": "<id de reserva>", "titulo": "…", "artista": "…", "nota": "Calentamiento",
     "reservas": [{"id": "…", "titulo": "…", "artista": "…"}]}
  ],
- "youtube": {"client_id": "…apps.googleusercontent.com"}}
+ "youtube": {"client_id": "…apps.googleusercontent.com"},
+ "para_ver": [{"voz": "…", "id": "<vídeo>", "titulo": "…", "fecha": "AAAA-MM-DD"}]}
 ```
 
 La web reproduce en orden; si un vídeo falla prueba `alt`, luego una reserva, y si no, salta. «Otra» cambia la

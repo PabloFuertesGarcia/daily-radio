@@ -133,6 +133,10 @@ li.voz .t{color:var(--voz)}
 li.cur{background:var(--capa)}
 li.cur .n{color:var(--sol)}
 li.done{opacity:.5}
+.ver{border-top:1px solid var(--linea);padding:6px 0 4px}
+.ver h3{font:600 18px Outfit,sans-serif;margin:12px 0 6px}
+#paraVer li a{display:block;padding:10px 6px;color:var(--tinta);text-decoration:none}
+#paraVer li small{display:block;color:var(--suave);font-size:15px}
 #likes li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 6px}
 #likes a{color:var(--sol);font-weight:700;flex:none;padding:8px 0}
 #likes .ok{display:block;color:var(--sol);font-size:14px}
@@ -219,6 +223,11 @@ li.done{opacity:.5}
         <p class="nota" id="restante"></p>
         <button class="boton-sec" id="restart" hidden>Empezar desde el principio</button>
         <ol id="list"></ol>
+
+        <section class="ver" id="verBox" hidden>
+          <h3>Para ver luego</h3>
+          <ul id="paraVer"></ul>
+        </section>
 
         <details id="likesBox" hidden>
           <summary><span id="resumenLikes">Te gustaron</span></summary>
@@ -952,6 +961,9 @@ async function abrir() {
 renderLikes();
 function mostrar(d) {
   iniciarYT(d.youtube);
+  const ver = Array.isArray(d.para_ver) ? d.para_ver : [];
+  $('verBox').hidden = !ver.length;
+  $('paraVer').innerHTML = ver.map(v => `<li><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">${esc(v.titulo)}<small>Vídeo nuevo de ${esc(v.voz)}</small></a></li>`).join('');
   items = d.items || [];
   fecha = d.fecha || '';
   dur = items.map(it => esVoz(it) ? 50 : 240);

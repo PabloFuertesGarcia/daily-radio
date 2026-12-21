@@ -42,3 +42,30 @@ def consultar_varios(ids, hilos=8):
 
 def disponible(info):
     return info.get('estado') == 200
+
+
+def parsear_rss(xml_texto):
+    """Lee el RSS público de un canal y devuelve [{id, titulo, fecha (datetime con zona)}]."""
+    import datetime as dt
+    import xml.etree.ElementTree as ET
+    ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015'}
+    raiz = ET.fromstring(xml_texto)
+    salida = []
+    for e in raiz.findall('a:entry', ns):
+        vid, titulo, pub = e.findtext('yt:videoId', '', ns), e.findtext('a:title', '', ns), e.findtext('a:published', '', ns)
+        if vid and pub:
+            salida.append({'id': vid, 'titulo': titulo.strip(), 'fecha': dt.datetime.fromisoformat(pub)})
+    return salida
+
+
+def ultimos_videos(channel_id, reintentos=3):
+    """Últimos vídeos de un canal por su RSS público (sin cuenta ni clave). [] si falla."""
+    url = f'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
+    for intento in range(reintentos):
+        try:
+            with urllib.request.urlopen(url, timeout=20, context=_CTX) as r:
+                return parsear_rss(r.read().decode('utf-8'))
+        except Exception:
+            time.sleep(1 + 2 * intento)
+    return []
+

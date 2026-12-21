@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.9.0 · 2026-12-21
+- **Tus voces:** `perfil.yaml → voces` guarda los creadores que sigue Pablo, con su tema, su bloque, su X y su
+  canal de YouTube. El nuevo comando `radio.py voces`, que forma parte de `construir` y no es crítico,
+  lee el RSS público de sus canales (`youtube.ultimos_videos`) y guarda los vídeos de los últimos días en
+  `.build/voces.json`.
+- `montar` añade `para_ver` a `sesion.json`, y la web lo muestra en el panel como «Para ver luego» con el enlace.
+- RUNBOOK, paso 1.4: revisar qué han dicho sus voces y añadir una frase atribuida cuando encaje.
+  Nuevo test `TestVoces`.
+
 ## 1.8.1 · 2026-12-20
 - El fondo de las noticias pasa a ser un pad etéreo y sostenido (`VERSION = etereo-1`), a petición de Pablo y en la
   línea de los sonidos de arranque de consola de los 2000, pero original. Es un acorde abierto que no cambia

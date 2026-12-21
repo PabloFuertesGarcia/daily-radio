@@ -32,9 +32,15 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    "<tema> opinión" (en medios de líneas distintas), "<tema> site:meneame.net" (y lee sus comentarios),
    "<tema> reddit" y "<tema> site:x.com". Resume las
    2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
-4. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
+4. **Tus voces** (`perfil.yaml → voces`): mira qué han dicho en los últimos 2–3 días. Primero ejecuta
+   `python3 src/radio.py voces --data ../daily-radio-data` (lista sus vídeos nuevos de YouTube) y luego
+   busca en la web "<nombre> site:x.com", "<nombre> <tema del día>" y sus tribunas (`otros`). Si lo que
+   dicen encaja con una noticia del bloque de su tema, añade una frase atribuida y con tus palabras.
+   Si han sacado un vídeo nuevo, menciónalo en una frase al final de su bloque. Reglas en
+   `noticias/GUIA.md` → «Tus voces». Si no han dicho nada relevante, no las fuerces.
+5. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
    y las fuentes en `fuentes.md`. Respeta longitudes, números en letra y el cierre según el modo.
-5. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver la sección 4 · Si algo falla).
+6. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver la sección 4 · Si algo falla).
 
 ## 2 · Novedades musicales (lo haces tú)
 
@@ -64,7 +70,8 @@ python3 -m unittest discover -s tests
 ```
 
 `construir` hace, en orden: descargar la voz y generar la música (caché), leer favoritas (issues),
-verificar novedades en YouTube y añadirlas a la bolsa, elegir canciones y verificar que se pueden
+verificar novedades en YouTube y añadirlas a la bolsa, mirar los vídeos nuevos de sus voces (para
+«Para ver luego»; si falla, sigue sin ellos), elegir canciones y verificar que se pueden
 reproducir (sustituye las caídas) junto con 3 reservas por canción para el botón «Otra», generar los bloques de noticias, escribir `sesion.json`, validar
 (formato, audios presentes, volumen entre -16,5 y -11,5 LUFS, duraciones) y **cifrar**: en la
 carpeta web solo quedan `sesion.enc` y `audio/*.bin`. La copia legible queda en `.build/publicada/`.

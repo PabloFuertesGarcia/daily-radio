@@ -8,7 +8,7 @@ Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
     python3 src/radio.py construir --data ../daily-radio-data       # todo lo demás, con validación
     python3 src/radio.py registrar --data ../daily-radio-data --estado ok
 
-Subcomandos sueltos: preparar, favoritas, novedades, seleccionar, reservas, noticias, montar, validar, cifrar,
+Subcomandos sueltos: preparar, favoritas, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
 registrar, mantenimiento. `construir` termina cifrando: en la carpeta web solo quedan sesion.enc y
 audio/*.bin (la copia legible queda en .build/publicada/). `--fecha AAAA-MM-DD` vale para todos (por defecto, hoy en Madrid).
 """
@@ -241,6 +241,14 @@ def cmd_noticias(a, d):
     log(f'{len(rutas)} bloques de noticias generados')
 
 
+def para_ver(fecha):
+    """Vídeos nuevos de sus voces para el apartado «Para ver luego» de la web (solo los de esta sesión)."""
+    v = leer_json(VOCES, {})
+    if v.get('fecha') != fecha or not v.get('videos'):
+        return {}
+    return {'para_ver': [{k: x[k] for k in ('voz', 'id', 'titulo', 'fecha')} for x in v['videos']]}
+
+
 def config_web(perfil):
     """Ajustes que viajan cifrados dentro de sesion.json (no se publican en claro)."""
     yt = (perfil or {}).get('youtube') or {}
@@ -269,7 +277,7 @@ def cmd_montar(a, d=None):
     fecha = dt.date.fromisoformat(plan['fecha'])
     escribir_json(SESION, {'fecha': plan['fecha'], 'modo': plan['modo'],
                            'titulo': comun.titulo_sesion(fecha), 'items': items,
-                           **config_web(d.perfil if d else None)})
+                           **config_web(d.perfil if d else None), **para_ver(plan['fecha'])})
     log(f'sesion.json escrito con {len(items)} elementos')
 
 
@@ -304,6 +312,9 @@ def validar_sesion(ruta_sesion=SESION, comprobar_audio=True):
                     errores.append(f'item {i}: reserva con id no válido')
         else:
             errores.append(f'item {i}: tipo desconocido')
+    for x in s.get('para_ver', []):
+        if not re.fullmatch(r'[A-Za-z0-9_-]{11}', x.get('id', '')):
+            errores.append('para_ver: id de vídeo no válido')
     return errores
 
 
@@ -352,10 +363,35 @@ def cmd_cifrar(a, d):
     log(f'sesión cifrada: sesion.enc + {len(usados)} audios .bin')
 
 
+VOCES = os.path.join(BUILD, 'voces.json')
+
+
+def cmd_voces(a, d):
+    """Vídeos nuevos (últimos días) de las voces que sigue Pablo, para el «Para ver luego» y las noticias."""
+    import youtube
+    voces = d.perfil.get('voces') or []
+    dias = (d.perfil.get('voces_opciones') or {}).get('dias', 3)
+    corte = dt.datetime.combine(a.fecha, dt.time(6, 0), tzinfo=comun.TZ) - dt.timedelta(days=dias)
+    nuevos = []
+    for v in voces:
+        for canal in v.get('youtube') or []:
+            for x in youtube.ultimos_videos(canal):
+                if x['fecha'] >= corte:
+                    nuevos.append({'voz': v['nombre'], 'id': x['id'], 'titulo': x['titulo'],
+                                   'fecha': x['fecha'].astimezone(comun.TZ).date().isoformat()})
+    nuevos.sort(key=lambda x: x['fecha'], reverse=True)
+    escribir_json(VOCES, {'fecha': a.fecha.isoformat(), 'videos': nuevos[:6]})
+    log(f'voces: {len(nuevos)} vídeos nuevos' + ''.join(f'\n  · {x["voz"]}: {x["titulo"]} ({x["fecha"]})' for x in nuevos[:6]))
+
+
 def cmd_construir(a, d):
     cmd_preparar(a, d)
     cmd_favoritas(a, d)
     cmd_novedades(a, d)
+    try:
+        cmd_voces(a, d)
+    except Exception as e:                     # las voces son un extra: si fallan, la sesión sigue
+        log(f'voces: no se pudieron consultar ({e})')
     d.pool = leer_json(d.p('canciones.json'))
     cmd_seleccionar(a, d)
     plan = leer_json(PLAN)
@@ -430,7 +466,7 @@ def cmd_mantenimiento(a, d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'seleccionar', 'noticias',
+    ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
                                         'reservas', 'montar', 'validar', 'cifrar', 'construir', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())
