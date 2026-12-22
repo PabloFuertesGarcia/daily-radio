@@ -1,5 +1,8 @@
 # Cambios
 
+## 1.13.1 · 2026-12-22
+- RUNBOOK: Forocoches como fuente de foros, junto a Menéame y Hacker News. Reddit fuera (bloqueado).
+
 ## 1.13.0 · 2026-12-22
 - Voz nueva: Supertonic 3 con una mezcla de sus voces (`perfil.yaml → voz.mezcla`). Funciona sin tarjeta gráfica.
 - La voz anterior (Piper davefx) queda de reserva y entra sola, en todos los bloques, si la principal falla.

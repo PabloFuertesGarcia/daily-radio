@@ -30,7 +30,7 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
 3. **La conversación** (si `perfil.yaml → noticias.conversacion.activa`): elige las 1–2 noticias con más
    debate y busca qué se dice. Haz búsquedas específicas: "<tema> reacciones redes", "<tema> polémica",
    "<tema> opinión" (en medios de líneas distintas), "<tema> site:meneame.net" (y lee sus comentarios),
-   "<tema> reddit" y "<tema> site:x.com". Resume las
+   "forocoches <tema>" y "<tema> site:x.com". Resume las
    2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
 4. **Tus voces** (`perfil.yaml → voces`): mira qué han dicho en los últimos 2–3 días. Primero ejecuta
    `python3 src/radio.py voces --data ../daily-radio-data` (lista sus vídeos nuevos de YouTube) y luego
@@ -38,8 +38,8 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    dicen encaja con una noticia del bloque de su tema, añade una frase atribuida y con tus palabras.
    Si han sacado un vídeo nuevo, menciónalo en una frase al final de su bloque. Reglas en
    `noticias/GUIA.md` → «Tus voces». Si no han dicho nada relevante, no las fuerces.
-5. **Lo que comenta la gente** (`noticias.foros`): para el tema principal de cada bloque, abre al menos un hilo
-   de Menéame, Reddit o Hacker News y cuenta qué se discute (`GUIA.md` → «Lo que comenta la gente»).
+5. **Lo que comenta la gente** (`noticias.foros`): para el tema principal de cada bloque, busca al menos un hilo
+   de Forocoches, Menéame o Hacker News y cuenta qué se discute (cómo leerlos: `GUIA.md` → «Lo que comenta la gente»).
 6. **Tu día** (`noticias.tu_dia`), en `../daily-radio-data/noticias/FECHA/dia.txt`, según `GUIA.md` → «Tu día»:
    - Tiempo en Madrid: la herramienta de tiempo si la hay; si no, busca la previsión de AEMET.
    - Google Calendar: los eventos de hoy y de mañana (`list_events`).
