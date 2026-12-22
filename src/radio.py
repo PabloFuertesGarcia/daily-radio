@@ -222,14 +222,25 @@ def contexto_bloques(items):
     return ctx
 
 
+def con_tu_dia(items, hay_guion):
+    """Pone (o quita) el bloque de apertura «Tu día», que es el bloque 0. Sin guion, la sesión sale sin él."""
+    items = [p for p in items if not (p['tipo'] == 'noticias' and p.get('bloque') == 0)]
+    return ([{'tipo': 'noticias', 'bloque': 0, 'titulo': 'Tu día'}] if hay_guion else []) + items
+
+
 def cmd_noticias(a, d):
     import voz
     plan = leer_json(PLAN)
-    n = sum(1 for p in plan['items'] if p['tipo'] == 'noticias')
     carpeta = d.p('noticias', a.fecha.isoformat())
+    activo = (d.perfil.get('noticias', {}).get('tu_dia') or {}).get('activo', False)
+    plan['items'] = con_tu_dia(plan['items'], activo and os.path.exists(os.path.join(carpeta, 'dia.txt')))
+    escribir_json(PLAN, plan)
+    if activo and plan['items'][0].get('bloque') != 0:
+        log('sin «Tu día»: falta dia.txt')
+    bloques = [p['bloque'] for p in plan['items'] if p['tipo'] == 'noticias']
     textos = []
-    for i in range(1, n + 1):
-        ruta = os.path.join(carpeta, f'bloque-{i}.txt')
+    for b in bloques:
+        ruta = os.path.join(carpeta, f'bloque-{b}.txt' if b else 'dia.txt')
         if not os.path.exists(ruta):
             raise SystemExit(f'Falta el guion {ruta}')
         textos.append(open(ruta, encoding='utf-8').read().strip())
@@ -238,6 +249,8 @@ def cmd_noticias(a, d):
             os.remove(os.path.join(DIR_AUDIO, f))
     rutas = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, d.perfil.get('voz'),
                                contexto_bloques(plan['items']))
+    for ruta, b in zip(rutas, bloques):        # montar_bloques numera por orden; aquí, por número de bloque
+        os.replace(ruta, os.path.join(DIR_AUDIO, f'noticias-{b}.mp3'))
     log(f'{len(rutas)} bloques de noticias generados')
 
 

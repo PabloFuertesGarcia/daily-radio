@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 import seleccion  # noqa: E402
-from radio import config_web, contexto_bloques, modo_del_dia, validar_sesion  # noqa: E402
+from radio import con_tu_dia, config_web, contexto_bloques, modo_del_dia, validar_sesion  # noqa: E402
 
 PERFIL = {
     'dias_gimnasio': ['lunes', 'miercoles', 'viernes'], 'dias_camino': ['martes', 'jueves'],
@@ -74,6 +74,13 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(contexto_bloques([N, N, N]), [
             {'entrada': 'sintonia', 'salida': 'nada'}, {'entrada': 'nada', 'salida': 'nada'},
             {'entrada': 'nada', 'salida': 'cierre'}])
+
+    def test_tu_dia(self):
+        items = [{'tipo': 'noticias', 'bloque': 1}, {'tipo': 'cancion'}]
+        con = con_tu_dia(items, True)
+        self.assertEqual([p.get('bloque') for p in con], [0, 1, None])
+        self.assertEqual(con_tu_dia(con, True), con)      # repetirlo no lo duplica
+        self.assertEqual(con_tu_dia(con, False), items)   # sin guion, se quita
 
     def test_limpiar_titulo(self):
         self.assertEqual(seleccion.limpiar_titulo('CamelPhat - Hope (Official Video)', ['CamelPhat']), 'Hope')

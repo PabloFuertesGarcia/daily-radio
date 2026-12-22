@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.10.0 · 2026-12-22
+- Bloque de apertura opcional «Tu día» (bloque 0, `dia.txt`): el tiempo, la agenda y el correo. Si falta el guion, la
+  sesión sale sin él. El guion no se guarda en ningún repositorio. Nuevo test `test_tu_dia`.
+- RUNBOOK: leer hilos de foros para el tema principal de cada bloque, y pasos de «Tu día» con sus reglas.
+- «Para ver luego»: como mucho 2 vídeos por voz, y más reintentos porque el RSS de YouTube falla a menudo (503).
+
 ## 1.9.0 · 2026-12-21
 - **Tus voces:** `perfil.yaml → voces` guarda los creadores que sigue Pablo, con su tema, su bloque, su X y su
   canal de YouTube. El nuevo comando `radio.py voces`, que forma parte de `construir` y no es crítico,
