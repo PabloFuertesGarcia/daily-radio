@@ -348,7 +348,7 @@ def cmd_cifrar(a, d):
     """
     import shutil
     import cifrado
-    clave = cifrado.leer_clave(d.p('clave.txt'))
+    clave = cifrado.clave_publicacion(d.p())
     copia = os.path.join(BUILD, 'publicada')
     shutil.rmtree(copia, ignore_errors=True)
     os.makedirs(os.path.join(copia, 'audio'), exist_ok=True)
@@ -483,6 +483,43 @@ def cmd_publicar(a, d):
     log(f'publicada en {publicar(RAIZ_WEB, a.fecha.isoformat())}: solo queda la sesión de hoy en el historial')
 
 
+ENLACE = """# Enlace personal de Radio Gym
+
+**No lo compartas.** Para abrir la radio hacen falta este enlace **y** tu contraseña (`contrasena.txt`).
+
+https://pablofuertesgarcia.github.io/daily-radio/#k={clave}
+
+- Ábrelo una vez en cada navegador o dispositivo y escribe la contraseña. Después la web se abre sola.
+- Para cambiar la contraseña, edita `contrasena.txt`: la siguiente sesión ya la pide.
+- Si se filtra el enlace, se genera otro con `python3 src/radio.py activar-contrasena` (ver MANTENIMIENTO.md).
+"""
+
+
+def cmd_activar_contrasena(a, d):
+    """Clave nueva + contraseña: el enlace anterior deja de abrir las sesiones nuevas. Vuelve a cifrar la de hoy."""
+    import shutil
+    import cifrado
+    try:
+        cifrado.leer_contrasena(d.p())
+    except ValueError as e:
+        raise SystemExit(f'No se activa: {e}')
+    copia = os.path.join(BUILD, 'publicada')
+    if not os.path.exists(os.path.join(copia, 'sesion.json')):
+        raise SystemExit('No se activa: no hay sesión en .build/publicada para volver a cifrarla (ejecuta construir)')
+    clave = cifrado.nueva_clave()
+    with open(d.p('clave.txt'), 'w', encoding='utf-8') as f:
+        f.write(clave + '\n')
+    with open(d.p('ENLACE.md'), 'w', encoding='utf-8') as f:
+        f.write(ENLACE.format(clave=clave))
+    escribir_json(d.p('acceso.json'), {'contrasena': True, 'desde': a.fecha.isoformat()})
+    shutil.copy(os.path.join(copia, 'sesion.json'), SESION)
+    os.makedirs(DIR_AUDIO, exist_ok=True)
+    for f in os.listdir(os.path.join(copia, 'audio')):
+        shutil.copy(os.path.join(copia, 'audio', f), DIR_AUDIO)
+    cmd_cifrar(a, d)
+    log('contraseña activada y clave nueva: el enlace está en ENLACE.md del repo de datos')
+
+
 def cmd_registrar(a, d):
     plan = leer_json(PLAN, {'items': [], 'modo': '?'})
     if a.estado in ('ok', 'parcial') and plan.get('items'):
@@ -540,7 +577,7 @@ def cmd_mantenimiento(a, d):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
-                                        'reservas', 'montar', 'validar', 'cifrar', 'construir', 'publicar', 'registrar', 'mantenimiento'])
+                                        'reservas', 'montar', 'validar', 'cifrar', 'construir', 'publicar', 'activar-contrasena', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())
     ap.add_argument('--modo', choices=['gimnasio', 'camino', 'nada'])
@@ -550,7 +587,7 @@ def main():
     a = ap.parse_args()
     necesita_datos = a.comando not in ('preparar', 'validar')
     d = Datos(a.data) if necesita_datos or os.path.exists(a.data) else None
-    globals()[f'cmd_{a.comando}'](a, d)
+    globals()[f"cmd_{a.comando.replace('-', '_')}"](a, d)
 
 
 if __name__ == '__main__':

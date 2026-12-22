@@ -47,7 +47,10 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 - Cada archivo: 12 bytes de IV + texto cifrado con etiqueta GCM (formato de WebCrypto).
 - Pablo entra con `https://pablofuertesgarcia.github.io/daily-radio/#k=CLAVE`. El fragmento `#…` no
   se envía al servidor; la página guarda la clave en `localStorage` y la quita de la barra de direcciones.
-- Sin clave: pantalla de candado. Clave incorrecta: se borra y vuelve el candado.
+- **Contraseña** (si `acceso.json` la tiene activa): la clave que cifra es PBKDF2-SHA256(contraseña, sal = clave del
+  enlace, 600.000 vueltas), igual en `cifrado.derivar` y en `derivar` de la web. Ni el enlace solo ni la contraseña sola
+  abren nada. El navegador guarda la clave derivada, no la contraseña.
+- Sin clave: pantalla de candado. Clave incorrecta: vuelve a pedirla. Un fallo de red no borra nada.
 - Lo que sí es visible: el código, la documentación y el tamaño/fecha de los archivos.
 - Rotar la clave: ver MANTENIMIENTO.md.
 

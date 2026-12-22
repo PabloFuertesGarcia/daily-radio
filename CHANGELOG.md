@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.12.0 · 2026-12-22
+- Contraseña además del enlace: lo publicado se puede cifrar con una clave derivada de las dos cosas (PBKDF2). La web la
+  pide una vez por navegador y no la guarda. Se activa con `radio.py activar-contrasena`. Nuevo test `TestContrasena`.
+- Arreglado: un fallo de red al abrir la radio borraba la clave guardada.
+
 ## 1.11.0 · 2026-12-22
 - Nuevo comando `publicar`: sube la sesión de hoy y quita las anteriores del historial público, sin tocar el del código.
   Usa `--force-with-lease`, así que no pisa cambios ajenos. Nuevo test `TestPublicar`.

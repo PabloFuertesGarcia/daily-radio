@@ -152,6 +152,7 @@ li.done{opacity:.5}
 .candado p{color:var(--suave);margin:0;max-width:34ch}
 .candado form{display:grid;gap:10px;width:min(100%,360px);margin-top:8px}
 .candado input{font:inherit;font-size:16px;padding:14px;border-radius:12px;border:1px solid var(--linea);background:var(--capa);color:var(--tinta)}
+.candado .enlazar{color:var(--suave);padding:8px;min-height:44px}
 .candado .boton-sec{background:var(--sol);color:#231a00}
 </style>
 </head>
@@ -164,6 +165,12 @@ li.done{opacity:.5}
     <form id="formClave">
       <input id="campoClave" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí tu enlace personal" aria-label="Enlace personal">
       <button class="boton-sec" type="submit">Entrar</button>
+    </form>
+    <form id="formContrasena" hidden>
+      <input type="text" name="username" value="radio-gym" autocomplete="username" hidden>
+      <input type="password" id="campoContrasena" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña">
+      <button class="boton-sec" id="btnContrasena">Entrar</button>
+      <button type="button" class="enlazar" id="otroEnlace">Usar otro enlace</button>
     </form>
   </section>
   <div id="app" hidden>
@@ -912,24 +919,50 @@ if ('mediaSession' in navigator) {
 }
 
 /* ---------- acceso: la sesión y los audios van cifrados (AES-256-GCM) ---------- */
-const CKEY = 'radiogym-clave';
+const CKEY = 'radiogym-clave', EKEY = 'radiogym-enlace'; /* clave que abre la radio y clave del enlace; la contraseña no se guarda */
 function claveDe(texto) { const m = String(texto || '').match(/(?:#|^|[?&])k=([A-Za-z0-9_-]{43})/) || String(texto || '').match(/^([A-Za-z0-9_-]{43})$/); return m ? m[1] : null; }
 function bytesDe(b64) { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64.length % 4) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+const b64De = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/* Clave real = PBKDF2(contraseña, sal = clave del enlace). Igual que cifrado.derivar en Python. */
+async function derivar(enlace, contrasena) {
+  const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(contrasena.trim().normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  return b64De(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: bytesDe(enlace), iterations: 600000}, m, 256));
+}
 async function descifrar(clave, buf) {
   const k = await crypto.subtle.importKey('raw', bytesDe(clave), 'AES-GCM', false, ['decrypt']);
   const b = new Uint8Array(buf);
   return crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, k, b.slice(12));
 }
-function bloquear(texto) {
+function bloquear(texto, pedirContrasena) {
   $('app').hidden = true; $('candado').hidden = false;
+  $('formClave').hidden = !!pedirContrasena; $('formContrasena').hidden = !pedirContrasena;
+  if (pedirContrasena) $('campoContrasena').focus();
   if (texto) $('candadoTxt').textContent = texto;
 }
 $('formClave').addEventListener('submit', e => {
   e.preventDefault();
   const c = claveDe($('campoClave').value.trim());
   if (!c) { $('candadoTxt').textContent = 'Ese enlace no es válido. Cópialo entero, con lo que va detrás de #k='; return; }
-  store.set(CKEY, c); $('campoClave').value = ''; abrir();
+  store.set(EKEY, c); $('campoClave').value = ''; abrir();
 });
+$('formContrasena').addEventListener('submit', async e => {
+  e.preventDefault();
+  const enlace = store.get(EKEY, null), t = $('campoContrasena').value;
+  if (!enlace) { bloquear('Falta tu enlace personal. Ábrelo o pégalo aquí.'); return; }
+  if (!t.trim()) return;
+  $('btnContrasena').disabled = true; $('candadoTxt').textContent = 'Abriendo…';
+  try {
+    const clave = await derivar(enlace, t), d = await cargarSesion(clave);
+    store.set(CKEY, clave); $('campoContrasena').value = '';
+    $('candado').hidden = true; $('app').hidden = false; mostrar(d);
+  } catch (err) {
+    $('candadoTxt').textContent = noAbre(err) ? 'El enlace y la contraseña no encajan. Revisa la contraseña o abre otra vez tu enlace actual.'
+      : 'No se ha podido descargar la sesión. Comprueba la conexión y prueba otra vez.';
+  }
+  $('btnContrasena').disabled = false;
+});
+$('otroEnlace').addEventListener('click', () => { store.del(EKEY); bloquear('Pega tu enlace personal.'); });
+const noAbre = e => !!e && e.name === 'OperationError'; /* la clave no es la correcta (frente a un fallo de red) */
 async function cargarSesion(clave) {
   const r = await fetch('sesion.enc?v=' + Date.now());
   if (!r.ok) throw new Error('sin-sesion');
@@ -942,15 +975,23 @@ async function cargarSesion(clave) {
 }
 async function abrir() {
   const deEnlace = claveDe(location.hash);
-  if (deEnlace) { store.set(CKEY, deEnlace); history.replaceState(null, '', location.pathname + location.search); }
-  const clave = store.get(CKEY, null);
-  if (!clave) { bloquear(); return; }
-  let d;
-  try { d = await cargarSesion(clave); }
-  catch (e) {
-    if (e.message === 'sin-sesion') { $('candado').hidden = true; $('app').hidden = false; mostrar({items: []}); return; }
+  if (deEnlace) { store.set(EKEY, deEnlace); history.replaceState(null, '', location.pathname + location.search); }
+  const enlace = store.get(EKEY, null);
+  /* primero la clave guardada; si no abre, la del enlace sola (radio sin contraseña) */
+  const claves = [...new Set([store.get(CKEY, null), enlace].filter(Boolean))];
+  if (!claves.length) { bloquear(); return; }
+  let d = null;
+  for (const c of claves) {
+    try { d = await cargarSesion(c); store.set(CKEY, c); break; }
+    catch (e) {
+      if (e.message === 'sin-sesion') { $('candado').hidden = true; $('app').hidden = false; mostrar({items: []}); return; }
+      if (!noAbre(e)) throw e; /* fallo de red: no se borra nada */
+    }
+  }
+  if (!d) {
     store.del(CKEY);
-    bloquear('La clave guardada no abre esta radio. Vuelve a entrar con tu enlace personal.');
+    if (enlace) bloquear('Escribe tu contraseña. Solo hace falta una vez en este navegador.', true);
+    else bloquear('La clave guardada ya no abre la radio. Entra con tu enlace personal actual.');
     return;
   }
   $('candado').hidden = true; $('app').hidden = false;

@@ -102,7 +102,7 @@ carpeta web solo quedan `sesion.enc` y `audio/*.bin`. La copia legible queda en 
 | Cualquier otra cosa | No publiques. La web sigue con la sesión anterior. Estado `fallo` con la nota del error. |
 
 En los dominios permitidos deben estar: `huggingface.co`, `*.hf.co` y `www.youtube.com`.
-Si falta `clave.txt` en el repo de datos, no publiques (la web quedaría ilegible para Pablo): estado
+Si falta `clave.txt`, o `acceso.json` tiene la contraseña activa y falta `contrasena.txt`, no publiques (la web quedaría ilegible para Pablo): estado
 `fallo` y avisa.
 
 ## 5 · Publicar y registrar

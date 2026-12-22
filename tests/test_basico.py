@@ -107,7 +107,7 @@ class Pruebas(unittest.TestCase):
         enc = os.path.join(raiz, 'sesion.enc')
         if not (os.path.exists(clave) and os.path.exists(enc)):
             self.skipTest('sin clave o sin sesión publicada')
-        sesion = json.loads(cifrado.descifrar(cifrado.leer_clave(clave), open(enc, 'rb').read()))
+        sesion = json.loads(cifrado.descifrar(cifrado.clave_publicacion(os.path.dirname(clave)), open(enc, 'rb').read()))
         with tempfile.TemporaryDirectory() as tmp:
             ruta = os.path.join(tmp, 'sesion.json')
             json.dump(sesion, open(ruta, 'w', encoding='utf-8'))
@@ -118,6 +118,32 @@ class Pruebas(unittest.TestCase):
                     open(os.path.join(tmp, it['src']), 'wb').close()
             self.assertEqual(validar_sesion(ruta, comprobar_audio=False), [])
 
+
+
+class TestContrasena(unittest.TestCase):
+    def test_hacen_falta_las_dos_cosas(self):
+        import tempfile
+        import cifrado
+        with tempfile.TemporaryDirectory() as t:
+            def poner(nombre, texto):
+                with open(os.path.join(t, nombre), 'w', encoding='utf-8') as f:
+                    f.write(texto)
+            enlace = cifrado.nueva_clave()
+            poner('clave.txt', enlace)
+            self.assertEqual(cifrado.clave_publicacion(t), cifrado.de_b64url(enlace))      # sin activar: solo el enlace
+            poner('acceso.json', '{"contrasena": true}')
+            with self.assertRaises(ValueError):                                            # activa y sin fichero: falla
+                cifrado.clave_publicacion(t)
+            poner('contrasena.txt', 'corta')
+            with self.assertRaises(ValueError):
+                cifrado.clave_publicacion(t)
+            poner('contrasena.txt', 'una frase bien larga ñ\n')
+            k = cifrado.clave_publicacion(t)
+            blob = cifrado.cifrar(k, b'hola')
+            self.assertEqual(cifrado.descifrar(k, blob), b'hola')
+            for mala in (cifrado.de_b64url(enlace), cifrado.derivar(cifrado.de_b64url(enlace), 'otra frase larga')):
+                with self.assertRaises(Exception):
+                    cifrado.descifrar(mala, blob)
 
 
 class TestPublicar(unittest.TestCase):

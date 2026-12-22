@@ -51,15 +51,18 @@ de **las dos cuentas** de Google; cuáles son está en DECISIONES.md del repo de
 3. Añadirlas a la bolsa sin duplicar y actualizar `listas_activas` según qué listas ha tocado.
 4. Proponer cambios de pesos si los gustos se han movido.
 
-## Rotar la clave de acceso (si el enlace personal se ha compartido o filtrado)
+## Contraseña y clave de acceso
 
-```bash
-python3 -c "import sys; sys.path.insert(0,'src'); import cifrado; print(cifrado.nueva_clave())" > ../daily-radio-data/clave.txt
-python3 src/radio.py construir --data ../daily-radio-data   # o: noticias + montar + validar + cifrar
-```
+La radio se abre con dos cosas: el enlace personal (`clave.txt`) y una contraseña que elige Pablo.
+1. Pablo crea `contrasena.txt` en el repo de datos, desde la web de GitHub: una sola línea, 12 caracteres o más.
+   No se la pidas por chat ni la muestres en pantalla, avisos o commits.
+2. Con la sesión del día construida: `python3 src/radio.py activar-contrasena --data ../daily-radio-data` y después
+   `publicar`. Genera también una clave nueva, así que el enlace anterior deja de abrir las sesiones nuevas.
+3. Haz commit y push del repo de datos (`clave.txt`, `ENLACE.md` y `acceso.json`). Pablo abre el enlace nuevo.
 
-Actualiza `ENLACE.md` en el repo de datos con el enlace nuevo y envíaselo a Pablo. Los navegadores con la
-clave antigua verán el candado y tendrá que entrar una vez con el enlace nuevo.
+- **Cambiar la contraseña:** Pablo edita `contrasena.txt`. La siguiente sesión ya la pide.
+- **Si se filtra el enlace:** repite los pasos 2 y 3.
+- Si la contraseña está activa y falta el fichero, el cifrado falla a propósito: nunca publiques sin ella.
 
 ## Guardar ♡ en YouTube: configurar el acceso de Google
 
