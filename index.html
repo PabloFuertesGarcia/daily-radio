@@ -112,6 +112,7 @@ h1{font:600 17px/1 Outfit,sans-serif;margin:0;color:var(--suave)}
 .cerrar{width:44px;height:44px;border-radius:50%;background:var(--capa);font-size:22px;line-height:1}
 #siguiente{margin:0 0 8px;color:var(--suave)}
 #siguiente b{color:var(--tinta);font-weight:700}
+.fuera{opacity:.4}
 .interruptor{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--linea);color:var(--suave)}
 .interruptor input{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--linea);position:relative;cursor:pointer;flex:none;transition:background .2s;margin:0}
 .interruptor input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--tinta);transition:left .2s}
@@ -249,8 +250,9 @@ li.done{opacity:.5}
           <p class="nota" id="sendHint"></p>
         </details>
 
+        <label class="interruptor">Solo noticias, por hoy<input type="checkbox" id="solo"></label>
         <label class="interruptor">Mantener la pantalla encendida<input type="checkbox" id="wake"></label>
-        <p class="pie">Nueva sesión de lunes a viernes hacia las 6:15.</p>
+        <p class="pie">Nueva sesión todos los días hacia las 6:15.</p>
       </div>
     </dialog>
   </div>
@@ -279,6 +281,11 @@ let lock = null, saved = null, dur = [], likes = store.get(LKEY, []);
 const FADE_IN = 3, FADE_OUT = 5, SOLAPE = 2.5;
 /* Solape de radio: la canción entra por debajo mientras el locutor la presenta (it.pie, en segundos) y sube cuando calla */
 const BAJO = .28, SUBIDA = 1500;
+/* «Solo noticias»: se salta las canciones y sus presentaciones. Vale para la sesión de hoy; mañana vuelve la música */
+const SOLO = 'radiogym-solo';
+let solo = false;
+function desdeAqui(i, paso) { if (solo) while (i >= 0 && i < items.length && !esVoz(items[i])) i += paso; return i; }
+function cuentan() { return items.map((it, i) => i).filter(i => !solo || esVoz(items[i])); }
 let pisando = null; /* {fin: momento en que ha callado, pausa} */
 function hueco() {
   if (!pisando) return 1;
@@ -312,7 +319,7 @@ function vibrar(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch 
 /* ---------- dial y lista ---------- */
 function renderDial() {} /* el dial se quitó en el diseño minimalista */
 function renderList() {
-  $('list').innerHTML = items.map((it, i) => `<li class="${esVoz(it) ? 'voz' : ''} ${i === idx ? 'cur' : i < idx ? 'done' : ''}">
+  $('list').innerHTML = items.map((it, i) => `<li class="${esVoz(it) ? 'voz' : ''} ${i === idx ? 'cur' : i < idx ? 'done' : ''}${solo && !esVoz(it) ? ' fuera' : ''}">
     <button data-i="${i}"><span class="n">${i + 1}</span>
     <span class="t">${esc(nombre(it))}<small>${esVoz(it) ? 'Noticias' : esc(it.artista || 'Se descubre al sonar')}</small></span>
     <span class="tag">${esVoz(it) ? '' : esc(it.nota || '')}</span></button></li>`).join('');
@@ -518,7 +525,7 @@ function show(it) {
   $('artist').textContent = voz ? 'Noticias' : (it.artista || (it.lista ? 'De tu lista «' + it.lista + '»' : ''));
   $('reproductor').classList.toggle('voz', voz);
   paintLike(it);
-  const sig = items[idx + 1];
+  const sig = items[desdeAqui(idx + 1, 1)];
   $('siguiente').innerHTML = sig ? `Después: <b>${esc(esVoz(sig) ? 'noticias, ' + sig.titulo.toLowerCase() : nombre(sig))}</b>` : 'Es lo último de la sesión.';
   if ('mediaSession' in navigator) {
     try { navigator.mediaSession.metadata = new MediaMetadata({title: it.titulo || 'Onda Corta', artist: voz ? 'Onda Corta · Noticias' : (it.artista || ''), album: 'Onda Corta'}); } catch (e) {}
@@ -530,7 +537,7 @@ function olvidarPrecarga() { pre = {p: -1, i: -1, id: '', cargando: false}; }
 function ponerDelante() { P.forEach((p, k) => { try { p.getIframe().style.zIndex = k === act ? 2 : 1; } catch (e) {} }); }
 function precargar(i) {
   const it = items[i];
-  if (!it || esVoz(it) || !ytReady) return;
+  if (!it || solo || esVoz(it) || !ytReady) return;
   const k = 1 - act;
   if (pre.p === k && pre.i === i && pre.id === it.id) return;
   if (apagando && apagando.p === k) return; /* aún se está apagando: el bucle lo reintenta */
@@ -611,9 +618,9 @@ function go(i, start, solapar) {
     const wait = setInterval(() => { if (ytReady) { clearInterval(wait); $('msg').textContent = ''; if (idx === objetivo) loadYT(it.id, start); } }, 300);
   }
 }
-const next = () => go(idx + 1, 0);
-const siguienteSolapado = () => go(idx + 1, 0, true);
-function prev() { currentTime() > 5 ? go(idx, 0) : go(idx - 1, 0); }
+const next = () => go(desdeAqui(idx + 1, 1), 0);
+const siguienteSolapado = () => go(desdeAqui(idx + 1, 1), 0, true);
+function prev() { currentTime() > 5 ? go(idx, 0) : go(desdeAqui(idx - 1, -1), 0); }
 
 /* El locutor ha callado (o algo lo ha cortado): la canción sube. Si es una pausa del usuario, no */
 function callado() {
@@ -679,8 +686,9 @@ function tick() {
     $('t1').textContent = mmss(tt);
   }
   $('t2').textContent = dur[idx] ? mmss(d) : '';
-  const antes = dur.slice(0, idx).reduce((a, b) => a + b, 0), total = dur.reduce((a, b) => a + b, 0);
-  $('posicion').textContent = `${idx + 1} de ${items.length}`;
+  const van = cuentan(), suma = l => l.reduce((a, i) => a + dur[i], 0);
+  const antes = suma(van.filter(i => i < idx)), total = suma(van);
+  $('posicion').textContent = `${van.filter(i => i <= idx).length} de ${van.length}`;
   $('restante').textContent = `Quedan ${minutos(total - antes - tt)}`;
   if ('mediaSession' in navigator && dur[idx] && (!esVoz(items[idx]) || aud.duration)) {
     try { navigator.mediaSession.setPositionState({duration: d, position: tt}); } catch (e) {}
@@ -695,11 +703,13 @@ setInterval(() => {
     if (k >= 1) { try { p.stopVideo(); } catch (e) {} apagando = null; }
     else { try { p.setVolume(Math.round(apagando.vol * (1 - k))); } catch (e) {} }
   }
-  const it = items[idx], sig = items[idx + 1];
+  const it = items[idx], sig = items[desdeAqui(idx + 1, 1)];
   if (!it) return;
   const sigCancion = sig && !esVoz(sig);
   if (esVoz(it)) {
     if (sigCancion && aud.currentTime > 1) precargar(idx + 1);
+    /* solo noticias: al llegar a la presentación de la canción, al bloque siguiente */
+    if (solo && it.pie && sig && !aud.paused && !adelantado && aud.currentTime >= it.pie) { adelantado = true; next(); return; }
     /* noticias → canción: arrancarla cuando el locutor empieza a presentarla o, si no se sabe, cuando el bloque está terminando */
     if (aud.duration && !aud.paused && !adelantado && sigCancion && (it.pie ? aud.currentTime >= it.pie : aud.duration - aud.currentTime < 1.2)) {
       adelantado = true; pisando = it.pie ? {fin: 0, pausa: false} : null; siguienteSolapado();
@@ -730,15 +740,15 @@ document.addEventListener('visibilitychange', () => {
 function finish() {
   finished = true;
   stopAll();
-  const canciones = items.filter(it => !esVoz(it)).length, total = dur.reduce((a, b) => a + b, 0);
-  $('title').textContent = '¡Buen entreno!';
-  $('artist').textContent = `${canciones} canciones y ${items.length - canciones} bloques de noticias en unos ${Math.round(total / 60)} minutos.`;
+  const van = cuentan(), canciones = items.filter(it => !esVoz(it)).length, total = van.reduce((a, i) => a + dur[i], 0);
+  $('title').textContent = 'Eso es todo por hoy';
+  $('artist').textContent = solo ? `${van.length} bloques de noticias en unos ${Math.round(total / 60)} minutos.` : `${canciones} canciones y ${items.length - canciones} bloques de noticias en unos ${Math.round(total / 60)} minutos.`;
   $('reproductor').classList.remove('voz'); mandosCancion(false);
   $('seek').value = 1000; $('seek').style.setProperty('--p', '100%'); $('t1').textContent = ''; $('t2').textContent = '';
   $('like').hidden = true; $('otra').hidden = true; $('siguiente').textContent = likes.length ? 'Abajo tienes las que marcaste con ♡.' : '';
   $('skip').disabled = true; setPlayIcon(false); $('msg').textContent = '';
   $('play').setAttribute('aria-label', 'Empezar de nuevo');
-  $('posicion').textContent = `${items.length} de ${items.length}`;
+  $('posicion').textContent = `${van.length} de ${van.length}`;
   $('restante').textContent = 'Completada';
   if (likes.length) $('likesBox').open = true;
   store.del(KEY);
@@ -751,6 +761,15 @@ async function wakeOn() {
   catch (e) { $('msg').textContent = 'Este navegador no deja mantener la pantalla encendida.'; $('wake').checked = false; }
 }
 function releaseWake() { if (lock) { lock.release(); lock = null; } }
+$('solo').addEventListener('change', e => {
+  solo = e.target.checked;
+  solo ? store.set(SOLO, fecha) : store.del(SOLO);
+  if (solo && pre.p >= 0) { try { P[pre.p].stopVideo(); } catch (err) {} }
+  olvidarPrecarga();
+  renderList();
+  if (!started || finished) { pintarResumen(); return; }
+  if (solo && !esVoz(items[idx])) next(); else show(items[idx]);
+});
 $('wake').addEventListener('change', e => e.target.checked ? wakeOn() : releaseWake());
 
 /* ---------- «Otra»: cambiar la canción que suena por una reserva del mismo estilo ---------- */
@@ -1060,6 +1079,12 @@ async function abrir() {
 
 /* ---------- carga de la sesión ---------- */
 renderLikes();
+function pintarResumen() {
+  const van = cuentan();
+  if (finished || !van.length) return;
+  $('posicion').textContent = solo ? `${van.length} bloques` : `${van.length} pistas`;
+  $('restante').textContent = `Unos ${minutos(van.reduce((a, i) => a + dur[i], 0))}`;
+}
 function mostrar(d) {
   iniciarYT(d.youtube);
   const ver = Array.isArray(d.para_ver) ? d.para_ver : [];
@@ -1067,10 +1092,12 @@ function mostrar(d) {
   $('paraVer').innerHTML = ver.map(v => `<li><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">${esc(v.titulo)}<small>Vídeo nuevo de ${esc(v.voz)}</small></a></li>`).join('');
   items = d.items || [];
   for (const it of items) if (esVoz(it) && !it.archivo) { it.archivo = it.src; it.src = null; }
-  $('title').textContent = 'Dale al play cuando empieces a calentar'; $('artist').textContent = 'Música y noticias seguidas';
+  $('title').textContent = 'Dale al play cuando quieras'; $('artist').textContent = 'Música y noticias seguidas';
   $('play').disabled = false;
   fecha = d.fecha || '';
-  dur = items.map(it => esVoz(it) ? 50 : 240);
+  dur = items.map(it => esVoz(it) ? 110 : 240);
+  solo = !!fecha && store.get(SOLO, null) === fecha;
+  $('solo').checked = solo;
   /* recuperar las canciones cambiadas con «Otra» si se recarga la página */
   const cambios = store.get(OKEY, {});
   if (cambios.fecha === fecha) for (const [i, n] of Object.entries(cambios.n || {})) for (let j = 0; j < n; j++) cambiarDatos(Number(i));
@@ -1078,14 +1105,12 @@ function mostrar(d) {
   $('fecha').textContent = f ? f.toLocaleDateString('es-ES', {weekday: 'long', day: 'numeric', month: 'long'}) : '';
   if (!items.length) {
     $('title').textContent = 'Hoy no hay sesión';
-    $('artist').textContent = 'La próxima sale de lunes a viernes hacia las 6:15.';
+    $('artist').textContent = 'La próxima sale mañana hacia las 6:15.';
     $('play').disabled = true;
     return;
   }
-  const total = dur.reduce((a, b) => a + b, 0);
-  $('posicion').textContent = `${items.length} pistas`;
+  pintarResumen();
   $('siguiente').textContent = d.modo === 'camino' ? 'Sesión para el camino.' : '';
-  $('restante').textContent = `Unos ${minutos(total)}`;
   const p = store.get(KEY, null);
   if (p && p.fecha === fecha && p.idx >= 0 && p.idx < items.length && (p.idx > 0 || p.t > 0)) {
     saved = p;

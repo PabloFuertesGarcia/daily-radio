@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.19.0 · 2026-12-22
+- Interruptor «Solo noticias, por hoy»: se salta las canciones y corta cada bloque justo antes de presentar la suya (`pie`). Al día
+  siguiente vuelve la música.
+- La sesión puede salir todos los días; textos de la web y README al día.
+
 ## 1.18.0 · 2026-12-22
 - Solape de radio: la canción entra por debajo (28 % de volumen) mientras el locutor la presenta y sube en 1,5 s cuando calla. El
   segundo de entrada lo calcula `voz.momento_de_la_cancion` a partir del último párrafo del guion y viaja en `sesion.json` (`pie`).

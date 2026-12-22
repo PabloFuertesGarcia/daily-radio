@@ -14,8 +14,8 @@ bloques cortos de noticias narrados entre canciones. Se genera sola cada mañana
 3. Si se corta al bloquear el móvil, marca **Mantener la pantalla encendida**.
 4. Si cierras la página, al volver aparece **Continuar** donde lo dejaste.
 
-Calendario por defecto: sesión completa lunes, miércoles y viernes; noticias + una novedad martes y
-jueves; nada el fin de semana. Se cambia en `perfil.yaml` (repositorio de datos).
+Calendario: sesión completa todos los días. En la web, «Solo noticias, por hoy» quita la música.
+Se cambia en `perfil.yaml` (repositorio de datos).
 
 ## Piezas
 
