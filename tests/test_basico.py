@@ -72,8 +72,8 @@ class Pruebas(unittest.TestCase):
             {'entrada': 'nada', 'salida': 'cortinilla'}])
         # camino: bloques seguidos → sin música entre ellos; cierre si es lo último
         self.assertEqual(contexto_bloques([N, N, N]), [
-            {'entrada': 'sintonia', 'salida': 'nada'}, {'entrada': 'nada', 'salida': 'nada'},
-            {'entrada': 'nada', 'salida': 'cierre'}])
+            {'entrada': 'sintonia', 'salida': 'nada'}, {'entrada': 'dial', 'salida': 'nada'},
+            {'entrada': 'dial', 'salida': 'cierre'}])
 
     def test_tu_dia(self):
         items = [{'tipo': 'noticias', 'bloque': 1}, {'tipo': 'cancion'}]
@@ -247,6 +247,20 @@ class TestVozReserva(unittest.TestCase):
             with mock.patch.object(voz, '_tts_supertonic', falla_en_el_segundo):
                 r, motor = voz.locutar(['a', 'b'], '/tmp', {'motor': 'gemini', 'reserva': reserva}, None, 'k')
         self.assertEqual((motor, r), ('piper', [('piper', 'a', reserva), ('piper', 'b', reserva)]))
+
+    def test_fondo_y_dial(self):
+        import musica
+        import numpy as np
+        import voz
+        d = musica.dial(1.5, 1)
+        self.assertEqual(d.shape, (int(1.5 * voz.SR), 2))
+        self.assertLess(abs(d[[0, -1]]).max(), 0.01)                     # empieza y acaba en silencio
+        t = np.arange(4 * voz.SR) / voz.SR
+        base = np.stack([np.sin(2 * np.pi * 220 * t)] * 2, 1).astype(np.float32)
+        habla = np.stack([0.5 * np.sin(2 * np.pi * 700 * t)] * 2, 1).astype(np.float32)
+        habla[2 * voz.SR:] = 0
+        f = voz._hueco(habla, base, 0.17, 0.34, 0)
+        self.assertLess(abs(f[voz.SR:2 * voz.SR]).max(), 0.6 * abs(f[-voz.SR // 4:]).max())   # se aparta y vuelve
 
     def test_igualar_la_voz(self):
         import numpy as np, voz

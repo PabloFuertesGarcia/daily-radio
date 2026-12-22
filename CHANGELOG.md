@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.16.0 · 2026-12-22
+- Entre dos bloques de noticias seguidos suena un dial de radio de 1,5 s (`musica.dial`), en lugar de un corte.
+- Fondo nuevo opcional, `voz.fondo: noche`: dura 128 s en vez de 32, cambia de color muy despacio y se aparta mientras se habla.
+  Si no se indica nada, sigue el de siempre (`etereo`).
+- Nuevo test `test_fondo_y_dial`.
+
 ## 1.15.0 · 2026-12-22
 - La voz de Google variaba de un bloque a otro: ahora se igualan el color y el volumen de cada tramo a una lectura de referencia
   (`voz.gemini.referencia`; `voz.referencia()` la calcula). El tono no se toca.

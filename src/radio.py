@@ -83,9 +83,10 @@ def cmd_preparar(a, d=None):
     log('voz de reserva lista')
     ver = os.path.join(DIR_MUSICA, 'version.txt')
     actual = open(ver).read().strip() if os.path.exists(ver) else ''
-    if actual != musica.VERSION or not all(os.path.exists(os.path.join(DIR_MUSICA, f'{k}.wav'))
+    fondo = ((d.perfil.get('voz') or {}).get('fondo') if d else None) or 'etereo'
+    if actual != musica.version(fondo) or not all(os.path.exists(os.path.join(DIR_MUSICA, f'{k}.wav'))
                                            for k in ('intro', 'stinger', 'bed', 'outro')):
-        musica.generar(DIR_MUSICA)
+        musica.generar(DIR_MUSICA, fondo)
     log('música de fondo lista')
 
 
@@ -223,7 +224,7 @@ def contexto_bloques(items):
         if it['tipo'] != 'noticias':
             continue
         sig = items[i + 1] if i + 1 < len(items) else None
-        ctx.append({'entrada': 'sintonia' if i == 0 else 'nada',
+        ctx.append({'entrada': 'sintonia' if i == 0 else 'dial' if items[i - 1]['tipo'] == 'noticias' else 'nada',
                     'salida': 'cierre' if sig is None else ('nada' if sig['tipo'] == 'noticias' else 'cortinilla')})
     return ctx
 

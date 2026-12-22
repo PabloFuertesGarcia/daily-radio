@@ -10,6 +10,9 @@ ligeramente desafinadas que baten despacio y se abren y cierran de brillo; un de
 un grave profundo que respira; un poco de aire, y una reverberación muy larga. Sin melodía, sin cambios de
 acorde y sin percusión. Todo sintetizado aquí; no hay muestras. Es un sonido original.
 
+Hay dos fondos (`perfil.yaml → voz.fondo`): `etereo`, el de arriba, y `noche`, más largo, que cambia de color muy despacio.
+`dial()` es el ruido de sintonizar que separa dos bloques seguidos.
+
 Archivos: intro.wav (abre la sesión), stinger.wav (paso a una canción), bed.wav (fondo en bucle, sin
 costuras) y outro.wav (cierre).
 """
@@ -169,13 +172,79 @@ def guardar(path, x):
     wavfile.write(path, SR, (x * 32767).astype(np.int16))
 
 
-def generar(out):
+def version(fondo='etereo'):
+    return VERSION_NOCHE if fondo == 'noche' else VERSION
+
+
+# ---------- «noche»: el mismo aire etéreo, pero largo, con cambios muy lentos y hueco para la voz ----------
+VERSION_NOCHE = 'noche-1'
+BUCLE_NOCHE = 128.0
+# (frecuencia, ganancia, en cuáles de las cuatro partes suena). El la y el mi no se van nunca: por eso los cambios casi no se notan.
+NOTAS_NOCHE = [(73.42, .55, '1000'), (61.74, .55, '0100'), (98.00, .45, '0010'), (110.0, .5, '1001'), (123.47, .4, '0100'),
+               (146.83, .4, '0010'), (164.81, .6, '1111'), (220.0, .6, '1111'), (246.94, .3, '0111'), (293.66, .28, '0101'),
+               (369.99, .2, '0010'), (493.88, .16, '1001')]
+
+
+def _presencia(L, partes):
+    """Curva suave de 0 a 1 con la que una nota entra y sale; cierra el bucle."""
+    p = np.array([int(c) for c in partes], float)
+    if p.all():
+        return 1.0
+    t = np.arange(L) / L * len(p) - 0.5
+    i = np.floor(t).astype(int)
+    k = 0.5 - 0.5 * np.cos(np.pi * (t - i))
+    return p[i % len(p)] * (1 - k) + p[(i + 1) % len(p)] * k
+
+
+def capa_noche(L, rng):
+    out = np.zeros((L, 2))
+    for f0, g, partes in NOTAS_NOCHE:
+        env = _presencia(L, partes) * lfo(L, int(rng.integers(3, 7)), rng.random() * 6.28, 0.45)
+        for cents, pan in ((-5, 0.25), (5, 0.75)):
+            mono = sum(_seno_periodico(f0 * 2 ** (cents / 1200) * k, L, rng.random() * 6.28) / k ** 2.1
+                       for k in range(1, 9) if f0 * k < 2400)
+            out[:, 0] += mono * env * g * np.cos(pan * np.pi / 2)
+            out[:, 1] += mono * env * g * np.sin(pan * np.pi / 2)
+    return out / np.max(np.abs(out))
+
+
+def capa_lejos(L, rng):
+    """Señales muy lejanas de onda corta: silbidos que asoman y se van. Pocas, y casi fuera del oído."""
+    out = np.zeros((L, 2))
+    for _ in range(7):
+        d = n(rng.uniform(4, 8))
+        t = np.arange(d) / d
+        f = rng.uniform(700, 1500) * (1 + rng.uniform(-.18, .18) * t) + 14 * np.sin(2 * np.pi * rng.uniform(2, 5) * t)
+        x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t) ** 2 * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(9, 20) * t))
+        i, pan = int(rng.integers(0, L - d)), rng.uniform(0.15, 0.85)
+        out[i:i + d, 0] += x * np.cos(pan * np.pi / 2)
+        out[i:i + d, 1] += x * np.sin(pan * np.pi / 2)
+    return out
+
+
+def dial(seg=1.5, semilla=0):
+    """Ruido de buscar una emisora: suena entre dos bloques seguidos."""
+    r = np.random.default_rng(100 + semilla)
+    L = n(seg)
+    t = np.arange(L) / SR
+    u = t / seg
+    ruido = bp(r.standard_normal(L), 350, 3200, 4)
+    ruido /= np.max(np.abs(ruido))
+    f = 1900 * np.exp(-((u - .15) / .35) * 1.1) + 260 + 90 * np.sin(2 * np.pi * 3 * t)
+    silbido = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-((u - .45) / .22) ** 2)
+    x = (0.20 * ruido * (0.65 + 0.35 * np.sin(2 * np.pi * (5 * t + 2 * np.sin(3 * t)))) + 0.055 * silbido) \
+        * np.clip(np.minimum(u / .12, (1 - u) / .25), 0, 1)
+    return np.stack([x, x], 1).astype(np.float32)
+
+
+def generar(out, fondo='etereo'):
     os.makedirs(out, exist_ok=True)
     rng = np.random.default_rng(23)
-    L = n(BUCLE)
+    L = n(BUCLE_NOCHE if fondo == 'noche' else BUCLE)
     ir = ir_reverb(7.5, rng)
 
-    capas = [(capa_pad(L, rng), 0.62), (capa_cristal(L, rng), 0.13), (capa_grave(L, rng), 0.22), (capa_aire(L, rng), 0.12)]
+    capas = [(capa_noche(L, rng), 0.66), (capa_cristal(L, rng), 0.05), (capa_aire(L, rng), 0.13),
+             (capa_lejos(L, rng), 0.035)] if fondo == 'noche' else [(capa_pad(L, rng), 0.62), (capa_cristal(L, rng), 0.13), (capa_grave(L, rng), 0.22), (capa_aire(L, rng), 0.12)]
     textura = sum(c / np.std(c) * g for c, g in capas)
     bed = reverb_circular(textura, ir, 0.7)
     bed = lp(np.concatenate([bed, bed]), 7500)[L:]   # filtrar sobre dos vueltas para no dejar costura
@@ -206,9 +275,9 @@ def generar(out):
     guardar(f'{out}/outro.wav', nivel(fundido(o, entrada=0.3, salida=5.5), NIVELES['outro']))
 
     with open(f'{out}/version.txt', 'w') as f:
-        f.write(VERSION)
+        f.write(version(fondo))
 
 
 if __name__ == '__main__':
-    generar(sys.argv[1])
+    generar(*sys.argv[1:3])
     print('ok')

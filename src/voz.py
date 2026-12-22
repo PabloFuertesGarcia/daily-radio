@@ -25,6 +25,7 @@ import numpy as np
 from scipy.io import wavfile
 
 from comun import CACHE
+from musica import dial
 
 SR = 44100
 VOZ_BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/'
@@ -405,9 +406,15 @@ def _tts(texto, tmp, i, estilo=None):
     return v / (np.max(np.abs(v)) + 1e-9) * 0.9
 
 
-def _sobre_base(voz, base, entrada=1.0, salida=1.2, nivel=0.16, realce=True):
+def _sobre_base(voz, base, entrada=1.0, salida=1.2, nivel=0.16, realce=True, abierto=None, desfase=0):
     L = len(voz) + int((entrada + salida) * SR)
-    b = np.tile(base, (int(np.ceil(L / len(base))), 1))[:L] * nivel
+    if abierto:
+        llena = np.zeros((L, 2), np.float32)
+        llena[int(entrada * SR):int(entrada * SR) + len(voz)] = voz
+        b = _hueco(llena, base, nivel, abierto, desfase)
+        realce = False
+    else:
+        b = np.tile(base, (int(np.ceil(L / len(base))), 1))[:L] * nivel
     fi, fo = int(min(0.4, entrada) * SR), int(salida * SR)
     b[:fi] *= np.linspace(0, 1, fi)[:, None]
     b[-fo:] *= np.linspace(1, 0, fo)[:, None]
@@ -418,6 +425,23 @@ def _sobre_base(voz, base, entrada=1.0, salida=1.2, nivel=0.16, realce=True):
         b *= r[:, None]
     b[s:s + len(voz)] += voz
     return b
+
+
+def _hueco(voz, base, nivel, abierto, desfase):
+    """Fondo que se aparta mientras se habla, sobre todo en la zona de la voz, y vuelve en las pausas largas."""
+    from scipy.signal import butter, sosfiltfilt
+    L = len(voz)
+    b = np.take(base, np.arange(desfase, desfase + L), axis=0, mode='wrap')
+    medios = sosfiltfilt(butter(1, [350, 2600], 'band', fs=SR, output='sos'), b, axis=0)
+    habla = (np.abs(voz).max(1) > 0.03).astype(float)
+    paso = SR // 100
+    h = habla[:L // paso * paso].reshape(-1, paso).max(1) if L >= paso else np.zeros(1)
+    e, y = np.zeros(len(h)), 0.0
+    for i, k in enumerate(h):                      # baja en 0,15 s y vuelve en algo más de 1 s
+        y += (k - y) * (0.065 if k > y else 0.009)
+        e[i] = y
+    e = np.interp(np.arange(L), np.arange(len(e)) * paso, e)[:, None]
+    return (b - medios * 0.6 * e) * (abierto + (nivel - abierto) * e)
 
 
 def _solapar(a, b, seg):
@@ -436,17 +460,19 @@ def _mp3(x, path, tmp):
 
 
 def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=None, contexto=None, clave_gemini=None):
-    """textos: un guion por bloque. contexto: por bloque, {'entrada': 'sintonia'|'nada',
+    """textos: un guion por bloque. contexto: por bloque, {'entrada': 'sintonia'|'dial'|'nada',
     'salida': 'cortinilla'|'cierre'|'nada'} (ver radio.contexto_bloques). Devuelve las rutas de los MP3.
 
     - entrada 'sintonia': solo cuando las noticias abren la sesión. Si se viene de una canción, la voz
       entra directamente (la canción anterior ya hace de música) con la base suave por debajo.
+    - entrada 'dial' si se viene de otro bloque: suena el ruido de buscar la emisora.
     - salida 'cortinilla' si después suena una canción, 'cierre' si es lo último, 'nada' si sigue otro bloque.
     """
     intro, cortinilla, base, cierre = (_cargar(os.path.join(dir_musica, f'{k}.wav'))
                                        for k in ('intro', 'stinger', 'bed', 'outro'))
     os.makedirs(dir_salida, exist_ok=True)
     n = len(textos)
+    noche = (estilo or {}).get('fondo') == 'noche'
     contexto = contexto or [{'entrada': 'sintonia' if i == 0 else 'nada',
                              'salida': 'cierre' if i == n - 1 else 'cortinilla'} for i in range(n)]
     rutas = []
@@ -454,10 +480,14 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
         voces, motor = locutar(textos, tmp, estilo, pronunciacion, clave_gemini)
         print(f'· voz usada: {motor}', flush=True)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
+            # fondo «noche»: se aparta al hablar, y cada bloque empieza en otro punto para que no suene igual
+            mezcla = {'nivel': 0.17, 'abierto': 0.34, 'desfase': (i - 1) * 37 * SR} if noche else {}
             if ctx['entrada'] == 'sintonia':
-                x = _solapar(intro * 0.6, _sobre_base(voz, base), 1.6)
+                x = _solapar(intro * 0.6, _sobre_base(voz, base, **mezcla), 1.6)
+            elif ctx['entrada'] == 'dial':
+                x = _solapar(dial(semilla=i), _sobre_base(voz, base, entrada=0.45, realce=False, **mezcla), 0.9)
             else:
-                x = _sobre_base(voz, base, entrada=0.3, realce=False)
+                x = _sobre_base(voz, base, entrada=0.3, realce=False, **mezcla)
             salida = {'cierre': cierre * 0.6, 'cortinilla': cortinilla * 0.7}.get(ctx['salida'])
             if salida is not None:
                 x = _solapar(x, salida, 0.4)
