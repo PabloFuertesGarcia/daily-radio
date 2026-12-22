@@ -1,6 +1,7 @@
 # Cambios
 
 ## 1.19.0 · 2026-12-22
+- RUNBOOK: avisos útiles en «Tu día» (se configuran en el repositorio de datos).
 - Interruptor «Solo noticias, por hoy»: se salta las canciones y corta cada bloque justo antes de presentar la suya (`pie`). Al día
   siguiente vuelve la música.
 - La sesión puede salir todos los días; textos de la web y README al día.
