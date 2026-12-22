@@ -1,6 +1,7 @@
 """Pruebas rápidas sin red. Ejecutar: python3 -m unittest discover -s tests -v"""
 import datetime as dt
 import os
+import subprocess
 import sys
 import unittest
 
@@ -261,6 +262,24 @@ class TestVozReserva(unittest.TestCase):
         habla[2 * voz.SR:] = 0
         f = voz._hueco(habla, base, 0.17, 0.34, 0)
         self.assertLess(abs(f[voz.SR:2 * voz.SR]).max(), 0.6 * abs(f[-voz.SR // 4:]).max())   # se aparta y vuelve
+
+    def test_volumen_final(self):
+        """Lo que va flojo sigue flojo: el ajuste de volumen no puede subir la música hasta el nivel de la voz."""
+        import tempfile
+        import numpy as np
+        import voz
+        t = np.arange(12 * voz.SR) / voz.SR
+        x = np.stack([np.sin(2 * np.pi * 440 * t)] * 2, 1).astype(np.float32) * 0.3
+        x[:4 * voz.SR] *= 0.1                                             # 20 dB por debajo
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = os.path.join(tmp, 'a.mp3')
+            voz._mp3(x, ruta, tmp)
+            self.assertAlmostEqual(voz.loudness(ruta), -14, delta=1)
+            wav = os.path.join(tmp, 'a.wav')
+            subprocess.run(['ffmpeg', '-v', 'error', '-i', ruta, wav], check=True)
+            y = voz._cargar(wav)
+        baja, alta = (np.sqrt(np.mean(y[a * voz.SR:b * voz.SR] ** 2)) for a, b in ((1, 3), (6, 10)))
+        self.assertAlmostEqual(20 * np.log10(alta / baja), 20, delta=1.5)
 
     def test_igualar_la_voz(self):
         import numpy as np, voz

@@ -452,10 +452,14 @@ def _solapar(a, b, seg):
 
 
 def _mp3(x, path, tmp):
+    """Sube todo por igual hasta -14 LUFS y frena solo los picos. (`loudnorm` a una pasada subía las partes
+    flojas y dejaba la música de la entrada tan alta como la voz.)"""
     x = x / (np.max(np.abs(x)) + 1e-9) * 0.95
     w = os.path.join(tmp, 'x.wav')
     wavfile.write(w, SR, (x * 32767).astype(np.int16))
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', w, '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11',
+    sube = -14 - (loudness(w) or -14)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', w,
+                    '-af', f'volume={sube:.2f}dB,alimiter=limit=0.82:attack=5:release=80:level=disabled',
                     '-ar', str(SR), '-codec:a', 'libmp3lame', '-q:a', '3', path], check=True)
 
 
@@ -480,8 +484,9 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
         voces, motor = locutar(textos, tmp, estilo, pronunciacion, clave_gemini)
         print(f'· voz usada: {motor}', flush=True)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
-            # fondo «noche»: se aparta al hablar, y cada bloque empieza en otro punto para que no suene igual
-            mezcla = {'nivel': 0.17, 'abierto': 0.34, 'desfase': (i - 1) * 37 * SR} if noche else {}
+            # fondo «noche»: se aparta al hablar. El primer bloque sigue donde acaba la sintonía (8 s menos 1,6 de cruce)
+            # y los demás empiezan en otro punto, para que no suenen igual
+            mezcla = {'nivel': 0.13, 'abierto': 0.21, 'desfase': int((6.4 + (i - 1) * 37) * SR)} if noche else {}
             if ctx['entrada'] == 'sintonia':
                 x = _solapar(intro * 0.6, _sobre_base(voz, base, **mezcla), 1.6)
             elif ctx['entrada'] == 'dial':

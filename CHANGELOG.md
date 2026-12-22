@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.17.0 · 2026-12-22
+- El fondo `noche` es otro: pocas notas cortas que se pierden en un eco de oído a oído, sobre un acorde lejano. Dura 80 s, se
+  aparta mientras se habla y tiene su propia entrada, cortinilla y cierre, más flojos. `etereo` no cambia.
+- Volumen final: subida fija hasta -14 LUFS con limitador, en vez de `loudnorm`, que subía las partes flojas y dejaba la música de
+  la entrada casi tan alta como la voz. Nuevo test `test_volumen_final`.
+
 ## 1.16.0 · 2026-12-22
 - Entre dos bloques de noticias seguidos suena un dial de radio de 1,5 s (`musica.dial`), en lugar de un corte.
 - Fondo nuevo opcional, `voz.fondo: noche`: dura 128 s en vez de 32, cambia de color muy despacio y se aparta mientras se habla.
