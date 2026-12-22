@@ -69,8 +69,8 @@ class Pruebas(unittest.TestCase):
         N, C = {'tipo': 'noticias'}, {'tipo': 'cancion'}
         # gimnasio: abre con noticias; los demás bloques vienen tras una canción → sin sintonía
         self.assertEqual(contexto_bloques([N, C, N, C, N, C]), [
-            {'entrada': 'sintonia', 'salida': 'cortinilla'}, {'entrada': 'nada', 'salida': 'cortinilla'},
-            {'entrada': 'nada', 'salida': 'cortinilla'}])
+            {'entrada': 'sintonia', 'salida': 'cancion'}, {'entrada': 'nada', 'salida': 'cancion'},
+            {'entrada': 'nada', 'salida': 'cancion'}])
         # camino: bloques seguidos → sin música entre ellos; cierre si es lo último
         self.assertEqual(contexto_bloques([N, N, N]), [
             {'entrada': 'sintonia', 'salida': 'nada'}, {'entrada': 'dial', 'salida': 'nada'},
@@ -280,6 +280,20 @@ class TestVozReserva(unittest.TestCase):
             y = voz._cargar(wav)
         baja, alta = (np.sqrt(np.mean(y[a * voz.SR:b * voz.SR] ** 2)) for a, b in ((1, 3), (6, 10)))
         self.assertAlmostEqual(20 * np.log10(alta / baja), 20, delta=1.5)
+
+    def test_momento_de_la_cancion(self):
+        """La canción entra en la pausa que hay justo antes del último párrafo, aunque el cálculo por letras no sea exacto."""
+        import numpy as np
+        import voz
+        def habla(seg):
+            return np.full((int(seg * voz.SR), 2), 0.4, np.float32)
+        silencio = np.zeros((int(0.5 * voz.SR), 2), np.float32)
+        v = np.concatenate([habla(41), silencio, habla(9.5)])
+        texto = 'a' * 599 + '.\n' + 'Y ahora te dejo con una canción. ' + 'b' * 110 + '.'
+        self.assertAlmostEqual(voz.momento_de_la_cancion(v, texto), 41, delta=0.05)
+        self.assertIsNone(voz.momento_de_la_cancion(habla(5), 'Hola.'))
+        largo = voz.momento_de_la_cancion(habla(60), 'c' * 900)            # sin pausas ni párrafos: nunca más de 14 s
+        self.assertGreaterEqual(largo, 46)
 
     def test_igualar_la_voz(self):
         import numpy as np, voz

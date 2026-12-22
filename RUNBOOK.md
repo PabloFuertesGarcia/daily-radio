@@ -74,7 +74,8 @@ Objetivo: `perfil.yaml → novedades.por_sesion` canciones publicadas en los úl
 - Si no encuentras nada que encaje, escribe `[]`. Los huecos se rellenan con su biblioteca.
 
 **Qué suena después de cada bloque.** El locutor presenta la música, así que mira la lista antes de dar los guiones por
-buenos y ajusta la última frase de cada bloque:
+buenos y ajusta el último párrafo de cada bloque. **Ese párrafo es solo la presentación de la canción** (100–190 letras, unos
+8–13 segundos): la música empieza a sonar por debajo justo cuando arranca, y sube cuando la voz calla.
 
 ```bash
 F="--data ../daily-radio-data"

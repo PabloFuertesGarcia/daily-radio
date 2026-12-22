@@ -277,6 +277,16 @@ let items = [], fecha = '', idx = -1, ytReady = false, triedAlt = false, started
 let lock = null, saved = null, dur = [], likes = store.get(LKEY, []);
 /* Fundidos: entrada de 3 s, salida de 5 s; canción → noticias se solapan 2,5 s */
 const FADE_IN = 3, FADE_OUT = 5, SOLAPE = 2.5;
+/* Solape de radio: la canción entra por debajo mientras el locutor la presenta (it.pie, en segundos) y sube cuando calla */
+const BAJO = .28, SUBIDA = 1500;
+let pisando = null; /* {fin: momento en que ha callado, pausa} */
+function hueco() {
+  if (!pisando) return 1;
+  if (!pisando.fin) return BAJO;
+  const k = (performance.now() - pisando.fin) / SUBIDA;
+  if (k >= 1) { pisando = null; return 1; }
+  return BAJO + (1 - BAJO) * k;
+}
 let ytFor = -1, adelantado = false, apagando = null;
 /* Dos reproductores de YouTube (P[0], P[1]); act es el de la canción actual; pre, la precarga en el otro */
 const P = [null, null];
@@ -532,14 +542,14 @@ function loadYT(id, start) {
   if (pre.p >= 0 && pre.i === idx && pre.id === id && !start) {
     /* ya estaba cargada en el otro reproductor: arrancar desde el principio */
     act = pre.p; olvidarPrecarga(); ytFor = idx; ponerDelante();
-    try { const p = P[act]; p.unMute(); p.setVolume(document.hidden ? 100 : 0); p.seekTo(0, true); p.playVideo(); return; } catch (e) {}
+    try { const p = P[act]; p.unMute(); p.setVolume(document.hidden ? 100 * hueco() : 0); p.seekTo(0, true); p.playVideo(); return; } catch (e) {}
   }
   if (apagando && apagando.p === act) act = 1 - act; /* el actual se está apagando: usar el otro */
   if (pre.p === act) olvidarPrecarga();
   ytFor = idx; ponerDelante();
   const p = P[act];
   /* Con la pantalla apagada el navegador frena los temporizadores: sin fundido de entrada para no quedarse en silencio */
-  try { p.unMute(); p.setVolume(start || document.hidden ? 100 : 0); } catch (e) {}
+  try { p.unMute(); p.setVolume(start || document.hidden ? 100 * hueco() : 0); } catch (e) {}
   p.loadVideoById({videoId: id, startSeconds: start || 0, suggestedQuality: 'small'});
 }
 function currentTime() {
@@ -564,6 +574,7 @@ function soltarYT() {
 
 function go(i, start, solapar) {
   const antes = items[idx];
+  if (!solapar) pisando = null;
   if (solapar && antes && !esVoz(antes)) { soltarYT(); }
   else if (solapar && esVoz(antes)) { /* el bloque de noticias termina solo con su música de cierre */ }
   else stopAll();
@@ -604,6 +615,15 @@ const next = () => go(idx + 1, 0);
 const siguienteSolapado = () => go(idx + 1, 0, true);
 function prev() { currentTime() > 5 ? go(idx, 0) : go(idx - 1, 0); }
 
+/* El locutor ha callado (o algo lo ha cortado): la canción sube. Si es una pausa del usuario, no */
+function callado() {
+  if (!pisando || pisando.fin) return;
+  pisando.fin = performance.now();
+  if (document.hidden) { pisando = null; try { P[act].setVolume(100); } catch (e) {} }
+}
+aud.addEventListener('ended', callado);
+aud.addEventListener('error', callado);
+aud.addEventListener('pause', () => { if (pisando && !pisando.pausa) callado(); });
 aud.addEventListener('ended', () => { if (esVoz(items[idx]) && !adelantado) next(); });
 aud.addEventListener('loadedmetadata', () => { if (esVoz(items[idx]) && aud.duration) { dur[idx] = aud.duration; renderDial(); } });
 aud.addEventListener('play', () => setPlayIcon(true));
@@ -622,7 +642,7 @@ function eventos(k) {
       if (e.data === YT.PlayerState.ENDED && ytFor === idx && !adelantado && !esVoz(items[idx])) next();
       if (e.data === YT.PlayerState.PLAYING) {
         setPlayIcon(true);
-        if (document.hidden && !(apagando && apagando.p === k)) { try { p.setVolume(100); } catch (err) {} }
+        if (document.hidden && !(apagando && apagando.p === k)) { try { p.setVolume(100 * hueco()); } catch (err) {} }
         const it = items[idx];
         try { const d = p.getDuration(); if (it && !esVoz(it) && d) { dur[idx] = d; renderDial(); } } catch (err) {}
         const v = p.getVideoData ? p.getVideoData() : null;
@@ -680,9 +700,9 @@ setInterval(() => {
   const sigCancion = sig && !esVoz(sig);
   if (esVoz(it)) {
     if (sigCancion && aud.currentTime > 1) precargar(idx + 1);
-    /* noticias → canción: arrancar la canción cuando el bloque está terminando */
-    if (aud.duration && !aud.paused && !adelantado && aud.duration - aud.currentTime < 1.2 && sigCancion) {
-      adelantado = true; siguienteSolapado();
+    /* noticias → canción: arrancarla cuando el locutor empieza a presentarla o, si no se sabe, cuando el bloque está terminando */
+    if (aud.duration && !aud.paused && !adelantado && sigCancion && (it.pie ? aud.currentTime >= it.pie : aud.duration - aud.currentTime < 1.2)) {
+      adelantado = true; pisando = it.pie ? {fin: 0, pausa: false} : null; siguienteSolapado();
     }
     return;
   }
@@ -692,7 +712,7 @@ setInterval(() => {
   const t = currentTime(), d = dur[idx] || 0;
   if (!d) return;
   if (sigCancion && t > 8) precargar(idx + 1);
-  const vol = 100 * Math.min(1, t / FADE_IN) * Math.min(1, Math.max(0, d - t) / FADE_OUT);
+  const vol = 100 * Math.min(1, t / FADE_IN) * Math.min(1, Math.max(0, d - t) / FADE_OUT) * hueco();
   try { P[act].setVolume(Math.round(vol)); } catch (e) {}
   /* canción → lo que venga: se solapan; al final de la sesión, cortar antes de la pantalla final de YouTube */
   if (!adelantado && sig && d - t < SOLAPE) { adelantado = true; siguienteSolapado(); }
@@ -702,7 +722,7 @@ setInterval(() => { if (started && !finished && idx >= 0 && idx < items.length) 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && started && !finished) {
     store.set(KEY, {fecha, idx, t: Math.floor(currentTime())});
-    if (ytReady && !esVoz(items[idx])) { try { P[act].setVolume(100); } catch (e) {} }
+    if (ytReady && !esVoz(items[idx])) { try { P[act].setVolume(100 * hueco()); } catch (e) {} }
   }
   if (document.visibilityState === 'visible' && $('wake').checked && !lock) wakeOn();
 });
@@ -907,7 +927,11 @@ function togglePause() {
   if (!it || finished) return;
   if (esVoz(it) && !it.src) go(idx, it.desde || 0);
   else if (esVoz(it)) { aud.paused ? aud.play() : aud.pause(); }
-  else if (ytReady) { const p = P[act]; p.getPlayerState() === YT.PlayerState.PLAYING ? p.pauseVideo() : p.playVideo(); }
+  else if (ytReady) {
+    const p = P[act], suena = p.getPlayerState() === YT.PlayerState.PLAYING, voz = pisando && !pisando.fin;
+    if (voz) pisando.pausa = suena;
+    if (suena) { if (voz) aud.pause(); p.pauseVideo(); } else { if (voz) aud.play().catch(callado); p.playVideo(); }
+  }
 }
 $('play').addEventListener('click', () => {
   if (!items.length) return;

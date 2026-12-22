@@ -225,7 +225,7 @@ def contexto_bloques(items):
             continue
         sig = items[i + 1] if i + 1 < len(items) else None
         ctx.append({'entrada': 'sintonia' if i == 0 else 'dial' if items[i - 1]['tipo'] == 'noticias' else 'nada',
-                    'salida': 'cierre' if sig is None else ('nada' if sig['tipo'] == 'noticias' else 'cortinilla')})
+                    'salida': 'cierre' if sig is None else ('nada' if sig['tipo'] == 'noticias' else 'cancion')})
     return ctx
 
 
@@ -263,8 +263,14 @@ def cmd_noticias(a, d):
     for f in os.listdir(DIR_AUDIO) if os.path.isdir(DIR_AUDIO) else []:
         if f.startswith('noticias-') and f.endswith('.mp3'):
             os.remove(os.path.join(DIR_AUDIO, f))
-    rutas = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, d.perfil.get('voz'),
-                               contexto_bloques(plan['items']), leer_clave_gemini(d))
+    rutas, pies = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, d.perfil.get('voz'),
+                                     contexto_bloques(plan['items']), leer_clave_gemini(d))
+    por_bloque = dict(zip(bloques, pies))
+    for p in plan['items']:
+        p.pop('pie', None)
+        if p['tipo'] == 'noticias' and por_bloque[p['bloque']]:
+            p['pie'] = por_bloque[p['bloque']]
+    escribir_json(PLAN, plan)
     for ruta, b in zip(rutas, bloques):        # montar_bloques numera por orden; aquí, por número de bloque
         os.replace(ruta, os.path.join(DIR_AUDIO, f'noticias-{b}.mp3'))
     log(f'{len(rutas)} bloques de noticias generados')
@@ -300,7 +306,8 @@ def cmd_montar(a, d=None):
         if p['tipo'] == 'noticias':
             b = p['bloque']
             items.append({'tipo': 'noticias', 'src': f'audio/noticias-{b}.mp3',
-                          'titulo': p.get('titulo') or (titulos[b - 1] if b <= len(titulos) else f'Noticias {b}')})
+                          'titulo': p.get('titulo') or (titulos[b - 1] if b <= len(titulos) else f'Noticias {b}'),
+                          **({'pie': p['pie']} if p.get('pie') else {})})
         else:
             items.append({k: p[k] for k in ('tipo', 'id', 'alt', 'titulo', 'artista', 'nota', 'reservas') if p.get(k)})
     fecha = dt.date.fromisoformat(plan['fecha'])
@@ -331,6 +338,8 @@ def validar_sesion(ruta_sesion=SESION, comprobar_audio=True):
                 lufs, dur = voz.loudness(ruta), voz.duracion(ruta)
                 if lufs is None or not -16.5 <= lufs <= -11.5:
                     errores.append(f'item {i}: volumen fuera de rango ({lufs} LUFS)')
+                if 'pie' in it and not 0 < it['pie'] < dur:
+                    errores.append(f'item {i}: la canción entraría fuera del audio ({it["pie"]} s)')
                 if not 15 <= dur <= 240:
                     errores.append(f'item {i}: duración rara ({dur:.0f} s)')
         elif it.get('tipo') == 'cancion':

@@ -406,7 +406,7 @@ def _tts(texto, tmp, i, estilo=None):
     return v / (np.max(np.abs(v)) + 1e-9) * 0.9
 
 
-def _sobre_base(voz, base, entrada=1.0, salida=1.2, nivel=0.16, realce=True, abierto=None, desfase=0):
+def _sobre_base(voz, base, entrada=1.0, salida=1.2, nivel=0.16, realce=True, abierto=None, desfase=0, hasta=None):
     L = len(voz) + int((entrada + salida) * SR)
     if abierto:
         llena = np.zeros((L, 2), np.float32)
@@ -423,6 +423,9 @@ def _sobre_base(voz, base, entrada=1.0, salida=1.2, nivel=0.16, realce=True, abi
         r = np.ones(L)
         r[:s] = np.linspace(2.2, 1.0, s)
         b *= r[:, None]
+    if hasta is not None:   # segundo de la voz en que el fondo deja sitio a la canción
+        t = np.arange(L) / SR - entrada
+        b *= np.clip(1 - (t - hasta) / 2.0, 0, 1)[:, None]
     b[s:s + len(voz)] += voz
     return b
 
@@ -463,14 +466,43 @@ def _mp3(x, path, tmp):
                     '-ar', str(SR), '-codec:a', 'libmp3lame', '-q:a', '3', path], check=True)
 
 
+def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5):
+    """Segundo de la lectura en que el locutor empieza a presentar la canción: ahí entra la música por debajo.
+    La presentación es el último párrafo (o sus últimas frases, si es largo). El sitio se calcula por la proporción de
+    letras y se ajusta a la pausa más clara de alrededor. None si no hay manera de saberlo."""
+    texto = texto.strip()
+    dura = len(v) / SR
+    if not texto or dura < minimo * 2:
+        return None
+    ritmo = dura / len(texto)
+    frases = re.split(r'(?<=[.!?…])\s+', texto.split('\n')[-1].strip())
+    while len(frases) > 1 and len(' '.join(frases)) * ritmo > maximo:
+        frases.pop(0)
+    quedan = min(max(len(' '.join(frases)) * ritmo, minimo), maximo)
+    paso = SR // 100
+    nivel = np.abs(v).reshape(len(v), -1).max(1)[:len(v) // paso * paso].reshape(-1, paso).max(1)
+    mejor, inicio = None, None
+    for i, callado in enumerate(np.append(nivel < 0.03, False)):
+        if callado and inicio is None:
+            inicio = i
+        elif not callado and inicio is not None:
+            t, largo, inicio = inicio / 100, (i - inicio) / 100, None
+            lejos = abs(t + largo / 2 - (dura - quedan))
+            if largo >= 0.12 and lejos <= 2.5 and dura - t >= minimo and (mejor is None or largo - 0.12 * lejos > mejor[0]):
+                mejor = (largo - 0.12 * lejos, t)
+    return round(mejor[1] if mejor else dura - quedan, 2)
+
+
 def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=None, contexto=None, clave_gemini=None):
     """textos: un guion por bloque. contexto: por bloque, {'entrada': 'sintonia'|'dial'|'nada',
-    'salida': 'cortinilla'|'cierre'|'nada'} (ver radio.contexto_bloques). Devuelve las rutas de los MP3.
+    'salida': 'cortinilla'|'cierre'|'nada'} (ver radio.contexto_bloques). Devuelve las rutas de los MP3 y,
+    por bloque, el segundo en que debe entrar la canción siguiente por debajo de la voz (o None).
 
     - entrada 'sintonia': solo cuando las noticias abren la sesión. Si se viene de una canción, la voz
       entra directamente (la canción anterior ya hace de música) con la base suave por debajo.
     - entrada 'dial' si se viene de otro bloque: suena el ruido de buscar la emisora.
-    - salida 'cortinilla' si después suena una canción, 'cierre' si es lo último, 'nada' si sigue otro bloque.
+    - salida 'cancion' si después suena una canción: el fondo se va cuando se presenta y el audio acaba con su voz,
+      porque la web ya la está poniendo por debajo. 'cortinilla' es lo mismo con un soplo al final y sin solape, 'cierre' si es lo último, 'nada' si sigue otro bloque.
     """
     intro, cortinilla, base, cierre = (_cargar(os.path.join(dir_musica, f'{k}.wav'))
                                        for k in ('intro', 'stinger', 'bed', 'outro'))
@@ -479,14 +511,17 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
     noche = (estilo or {}).get('fondo') == 'noche'
     contexto = contexto or [{'entrada': 'sintonia' if i == 0 else 'nada',
                              'salida': 'cierre' if i == n - 1 else 'cortinilla'} for i in range(n)]
-    rutas = []
+    rutas, pies = [], []
     with tempfile.TemporaryDirectory() as tmp:
         voces, motor = locutar(textos, tmp, estilo, pronunciacion, clave_gemini)
         print(f'· voz usada: {motor}', flush=True)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
+            entra = momento_de_la_cancion(voz, textos[i - 1]) if ctx['salida'] == 'cancion' else None
             # fondo «noche»: se aparta al hablar. El primer bloque sigue donde acaba la sintonía (8 s menos 1,6 de cruce)
             # y los demás empiezan en otro punto, para que no suenen igual
             mezcla = {'nivel': 0.13, 'abierto': 0.21, 'desfase': int((6.4 + (i - 1) * 37) * SR)} if noche else {}
+            if entra is not None:
+                mezcla |= {'hasta': entra, 'salida': 0.3}
             if ctx['entrada'] == 'sintonia':
                 x = _solapar(intro * 0.6, _sobre_base(voz, base, **mezcla), 1.6)
             elif ctx['entrada'] == 'dial':
@@ -496,10 +531,11 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
             salida = {'cierre': cierre * 0.6, 'cortinilla': cortinilla * 0.7}.get(ctx['salida'])
             if salida is not None:
                 x = _solapar(x, salida, 0.4)
+            pies.append(None if entra is None else round((len(x) - len(voz)) / SR - 0.3 + entra, 2))
             ruta = os.path.join(dir_salida, f'noticias-{i}.mp3')
             _mp3(x, ruta, tmp)
             rutas.append(ruta)
-    return rutas
+    return rutas, pies
 
 
 def loudness(path):

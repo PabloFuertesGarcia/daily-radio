@@ -82,13 +82,15 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 ```json
 {"fecha": "2026-12-21", "modo": "gimnasio", "titulo": "Sesión del lunes 21 de diciembre",
  "items": [
-   {"tipo": "noticias", "src": "audio/noticias-1.mp3", "titulo": "Lo esencial"},
+   {"tipo": "noticias", "pie": 41.2, "src": "audio/noticias-1.mp3", "titulo": "Lo esencial"},
    {"tipo": "cancion", "id": "<11 caracteres>", "alt": "<id de reserva>", "titulo": "…", "artista": "…", "nota": "Calentamiento",
     "reservas": [{"id": "…", "titulo": "…", "artista": "…"}]}
  ],
  "youtube": {"client_id": "…apps.googleusercontent.com"},
  "para_ver": [{"voz": "…", "id": "<vídeo>", "titulo": "…", "fecha": "AAAA-MM-DD"}]}
 ```
+
+`pie` (opcional) es el segundo del bloque en que empieza a sonar la canción siguiente por debajo de la voz.
 
 La web reproduce en orden; si un vídeo falla prueba `alt`, luego una reserva, y si no, salta. «Otra» cambia la
 canción que suena por la siguiente reserva de su hueco (el cambio se recuerda en `localStorage` si se recarga).

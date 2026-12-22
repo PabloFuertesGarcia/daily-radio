@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.18.0 · 2026-12-22
+- Solape de radio: la canción entra por debajo (28 % de volumen) mientras el locutor la presenta y sube en 1,5 s cuando calla. El
+  segundo de entrada lo calcula `voz.momento_de_la_cancion` a partir del último párrafo del guion y viaja en `sesion.json` (`pie`).
+- El bloque que va antes de una canción acaba con la voz, sin cortinilla, y su fondo se retira al entrar la canción.
+- Durante el solape, pausa detiene las dos cosas y «Otra» cambia la canción sin cortar la voz.
+- Nuevo test `test_momento_de_la_cancion`.
+
 ## 1.17.0 · 2026-12-22
 - El fondo `noche` es otro: pocas notas cortas que se pierden en un eco de oído a oído, sobre un acorde lejano. Dura 80 s, se
   aparta mientras se habla y tiene su propia entrada, cortinilla y cierre, más flojos. `etereo` no cambia.
