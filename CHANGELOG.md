@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.14.0 · 2026-12-22
+- La radio se llama **Onda Corta** (antes, Radio Gym) y la presenta un personaje. La dirección no cambia.
+- Voz principal: Gemini TTS. Si falla, entra Supertonic, y si no, Piper, siempre la misma voz en todos los bloques.
+- Supertonic: se recortan los silencios de los bordes de cada trozo (dejaban pausas de más de un segundo), los trozos son de
+  tamaño parecido y se repiten los que salen con prisa o con otro tono.
+- RUNBOOK: ver la lista de canciones antes de cerrar los guiones, para que el locutor las presente.
+- Tests nuevos: `test_cosido_de_trozos`, `test_gemini` y la cadena de reservas.
+
 ## 1.13.1 · 2026-12-22
 - RUNBOOK: Forocoches como fuente de foros, junto a Menéame y Hacker News. Reddit fuera (bloqueado).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Radio Gym: herramienta de línea de comandos.
+"""Onda Corta: herramienta de línea de comandos.
 
 Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
 
@@ -73,12 +73,12 @@ def cmd_modo(a, d):
 def cmd_preparar(a, d=None):
     import musica
     import voz
-    if d and (d.perfil.get('voz') or {}).get('motor') == 'supertonic':
+    if d and (d.perfil.get('voz') or {}).get('motor') in ('gemini', 'supertonic'):
         try:
             voz.cargar_supertonic()
-            log('voz principal lista (Supertonic)')
+            log('voz Supertonic lista')
         except Exception as e:                 # al generar se volverá a intentar y, si no, entra la reserva
-            log(f'la voz principal no está disponible: {e}')
+            log(f'Supertonic no está disponible: {e}')
     voz.descargar_voz()
     log('voz de reserva lista')
     ver = os.path.join(DIR_MUSICA, 'version.txt')
@@ -234,6 +234,15 @@ def con_tu_dia(items, hay_guion):
     return ([{'tipo': 'noticias', 'bloque': 0, 'titulo': 'Tu día'}] if hay_guion else []) + items
 
 
+def leer_clave_gemini(d):
+    """Clave gratuita de Google AI Studio que Pablo guarda en `gemini.txt`. None si no está."""
+    try:
+        with open(d.p('gemini.txt'), encoding='utf-8') as f:
+            return f.read().strip() or None
+    except FileNotFoundError:
+        return None
+
+
 def cmd_noticias(a, d):
     import voz
     plan = leer_json(PLAN)
@@ -254,7 +263,7 @@ def cmd_noticias(a, d):
         if f.startswith('noticias-') and f.endswith('.mp3'):
             os.remove(os.path.join(DIR_AUDIO, f))
     rutas = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, d.perfil.get('voz'),
-                               contexto_bloques(plan['items']))
+                               contexto_bloques(plan['items']), leer_clave_gemini(d))
     for ruta, b in zip(rutas, bloques):        # montar_bloques numera por orden; aquí, por número de bloque
         os.replace(ruta, os.path.join(DIR_AUDIO, f'noticias-{b}.mp3'))
     log(f'{len(rutas)} bloques de noticias generados')
@@ -489,7 +498,7 @@ def cmd_publicar(a, d):
     log(f'publicada en {publicar(RAIZ_WEB, a.fecha.isoformat())}: solo queda la sesión de hoy en el historial')
 
 
-ENLACE = """# Enlace personal de Radio Gym
+ENLACE = """# Enlace personal de Onda Corta
 
 **No lo compartas.** Para abrir la radio hacen falta este enlace **y** tu contraseña (`contrasena.txt`).
 

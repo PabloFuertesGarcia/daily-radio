@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Radio Gym</title>
+<title>Onda Corta</title>
 <meta name="theme-color" content="#181b3d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -175,7 +175,7 @@ li.done{opacity:.5}
   </section>
   <div id="app" hidden>
     <header>
-      <h1>Radio Gym</h1>
+      <h1>Onda Corta</h1>
       <button class="abrir" id="abrirHoja" aria-haspopup="dialog"><span id="posicion">La sesión de hoy</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h12v2H3z"/></svg></button>
     </header>
 
@@ -359,7 +359,7 @@ $('send').addEventListener('click', () => {
   const p = pendientes();
   if (!p.length) return;
   const hoy = new Date().toLocaleDateString('sv-SE');
-  const body = 'Enviadas desde Radio Gym. La tarea diaria las lee y sube el peso de estos artistas.\n\n' +
+  const body = 'Enviadas desde Onda Corta. La tarea diaria las lee y sube el peso de estos artistas.\n\n' +
     p.map(l => `- yt:${l.id} — ${l.titulo} — ${l.artista}`).join('\n');
   window.open(`https://github.com/${REPO_DATOS}/issues/new?title=${encodeURIComponent('Favoritas ' + hoy)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
   store.set(SKEY, [...store.get(SKEY, []), ...p.map(l => l.id)]);
@@ -369,7 +369,7 @@ $('send').addEventListener('click', () => {
 
 /* ---------- guardar en tu lista de YouTube (YouTube Data API, el permiso vive solo en esta pestaña) ---------- */
 const YQ = 'radiogym-yt-pendientes', YG = 'radiogym-yt-guardadas', YL = 'radiogym-yt-lista';
-const API_YT = 'https://www.googleapis.com/youtube/v3/', NUEVA = '__nueva__', TITULO_NUEVA = 'Radio Gym ♡';
+const API_YT = 'https://www.googleapis.com/youtube/v3/', NUEVA = '__nueva__', TITULO_NUEVA = 'Onda Corta ♡';
 let cfgYT = null, ytCliente = null, ytToken = null, ytCaduca = 0, ytListas = null;
 let ytEligiendo = false, ytOcupado = false, ytAviso = '';
 function ytVivo() { return !!ytToken && Date.now() < ytCaduca - 60000; }
@@ -420,7 +420,7 @@ async function ytElegir() {
   if (v === NUEVA) {
     ytAvisar('Creando la lista…');
     const r = await ytApi('POST', 'playlists?part=snippet,status', {
-      snippet: {title: TITULO_NUEVA, description: 'Canciones marcadas con ♡ en Radio Gym.'}, status: {privacyStatus: 'private'}});
+      snippet: {title: TITULO_NUEVA, description: 'Canciones marcadas con ♡ en Onda Corta.'}, status: {privacyStatus: 'private'}});
     if (!r.ok) { ytAvisar('No se ha podido crear la lista en YouTube.'); return; }
     store.set(YL, {id: r.data.id, titulo: TITULO_NUEVA});
   } else {
@@ -511,7 +511,7 @@ function show(it) {
   const sig = items[idx + 1];
   $('siguiente').innerHTML = sig ? `Después: <b>${esc(esVoz(sig) ? 'noticias, ' + sig.titulo.toLowerCase() : nombre(sig))}</b>` : 'Es lo último de la sesión.';
   if ('mediaSession' in navigator) {
-    try { navigator.mediaSession.metadata = new MediaMetadata({title: it.titulo || 'Radio Gym', artist: voz ? 'Radio Gym · Noticias' : (it.artista || ''), album: 'Radio Gym'}); } catch (e) {}
+    try { navigator.mediaSession.metadata = new MediaMetadata({title: it.titulo || 'Onda Corta', artist: voz ? 'Onda Corta · Noticias' : (it.artista || ''), album: 'Onda Corta'}); } catch (e) {}
   }
 }
 /* Dos reproductores de YouTube que se turnan: mientras uno suena, el otro deja cargada (en pausa y en

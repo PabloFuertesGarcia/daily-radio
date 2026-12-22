@@ -11,7 +11,7 @@
   ├─ [criterio]  busca novedades musicales  → data/novedades/FECHA.json
   │
   └─ [código]    radio.py construir
-        preparar      voz Supertonic 3 + reserva davefx (HF) + música de fondo (determinista) → .cache/
+        preparar      voces de reserva: Supertonic 3 y davefx (HF) + música de fondo (determinista) → .cache/
         favoritas     issues "Favoritas" del repo privado → favoritas.json (y las cierra)
         novedades     verifica en YouTube (oEmbed) → añade a canciones.json
         seleccionar   plantilla + pesos + historial + favoritas → .build/plan.json
@@ -67,7 +67,9 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 | `canciones.json` | análisis inicial + `novedades` + `mantenimiento` | Bolsa: id, título, artistas, género, listas, fecha, estado en YouTube |
 | `historial.json` | `registrar` | Qué sonó cada día (para no repetir en 30 días y para el informe) |
 | `favoritas.json` | `favoritas` | Canciones y artistas marcados con ♡ |
-| `pronunciacion.yaml` | cualquiera | Correcciones de pronunciación para la voz |
+| `pronunciacion.yaml` | cualquiera | Correcciones de pronunciación para las voces de reserva |
+| `personaje.md` | Pablo | Quién presenta la radio y cómo habla |
+| `gemini.txt` | Pablo | Clave gratuita de Google AI Studio para la voz principal |
 | `clave.txt` | se crea una vez | Clave AES-256 (base64url) con la que se cifra lo publicado |
 | `ENLACE.md` | se crea una vez | Enlace personal de Pablo con la clave |
 | `noticias/` | tarea diaria | Guiones y fuentes de cada día + `GUIA.md` |
@@ -113,6 +115,7 @@ lista donde estaba la canción.
 |---|---|
 | YouTube (reproductor incrustado y oEmbed) | Vídeos caídos se sustituyen solos; si YouTube bloquea incrustar en general, habría que cambiar de reproductor |
 | GitHub Pages | Alojamiento de la web; alternativa: cualquier hosting estático |
-| Hugging Face (voz) | Sin voz → sesión solo con música; la huella sha256 evita usar un modelo alterado |
+| Google (Gemini TTS, voz principal) | Entra sola la voz de reserva (Supertonic y, si no, davefx) |
+| Hugging Face (voces de reserva) | Sin voz → sesión solo con música; la huella sha256 evita usar un modelo alterado |
 | Tareas programadas de Claude | Sin ellas, se puede ejecutar a mano con el RUNBOOK |
 | Dominios permitidos del espacio de trabajo | Si se quitan, la tarea avisa de qué dominio falta |

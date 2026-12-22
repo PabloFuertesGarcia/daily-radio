@@ -214,17 +214,60 @@ class TestVozReserva(unittest.TestCase):
         m = voz.mezclar_estilos([a, b], [65, 35])
         self.assertTrue(np.allclose(m.ttl, 0.35) and m.ttl.dtype == np.float32)
 
+    def test_cosido_de_trozos(self):
+        import numpy as np
+        import voz
+        p = ' '.join(['Esta frase tiene unas cuantas palabras para contar algo.'] * 6)      # 341 letras
+        t = voz.trocear(p)
+        self.assertEqual(' '.join(t), p)
+        self.assertTrue(len(t) == 2 and max(map(len, t)) - min(map(len, t)) < 60)
+        sr = 8000
+        def onda(hz, seg):
+            y = 0.5 * np.sin(2 * np.pi * hz * np.arange(int(sr * seg)) / sr)
+            return np.concatenate([np.zeros(sr // 2), y, np.zeros(sr)]).astype(np.float32)
+        self.assertAlmostEqual(len(voz.recortar(onda(110, 1), sr)) / sr, 1.1, delta=0.03)
+        tomas = {'a': [110], 'b': [111], 'c': [140, 112]}                                   # la primera toma de «c» desentona
+        r = voz.leer_trozos(lambda t, v: onda(tomas[t].pop(0) if len(tomas[t]) > 1 else tomas[t][0], 1), list('abc'), sr, 1.0)
+        self.assertAlmostEqual(voz.tono(r[2], sr), 112, delta=3)
+
     def test_si_falla_la_principal_todo_va_con_la_reserva(self):
         import voz
         from unittest import mock
-        def principal(texto, tmp, i, estilo=None):
+        def falla_en_el_segundo(texto, tmp, i, *a):
             if i == 2:
                 raise RuntimeError('fallo a mitad')
             return 'principal'
-        with mock.patch.object(voz, '_tts_supertonic', principal), mock.patch.object(voz, 'descargar_voz'), \
-                mock.patch.object(voz, '_tts', lambda t, tmp, i, e=None: ('reserva', e)):
-            r, motor = voz.locutar(['a', 'b'], '/tmp', {'motor': 'supertonic', 'reserva': {'velocidad': 1.05}})
-        self.assertEqual((motor, r), ('piper', [('reserva', {'velocidad': 1.05})] * 2))
+        reserva = {'velocidad': 1.05}
+        with mock.patch.object(voz, '_tts_gemini', falla_en_el_segundo), mock.patch.object(voz, 'descargar_voz'), \
+                mock.patch.object(voz, '_tts', lambda t, tmp, i, e=None: ('piper', t, e)):
+            with mock.patch.object(voz, '_tts_supertonic', lambda t, tmp, i, e: t):
+                r, motor = voz.locutar(['Claude', 'b'], '/tmp', {'motor': 'gemini'}, {'Claude': 'Clod'}, 'k')
+                self.assertEqual((motor, r), ('supertonic', ['Clod', 'b']))       # la reserva sí usa el diccionario
+                self.assertEqual(voz.locutar(['a'], '/tmp', {'motor': 'gemini'})[1], 'supertonic')      # sin clave
+            with mock.patch.object(voz, '_tts_supertonic', falla_en_el_segundo):
+                r, motor = voz.locutar(['a', 'b'], '/tmp', {'motor': 'gemini', 'reserva': reserva}, None, 'k')
+        self.assertEqual((motor, r), ('piper', [('piper', 'a', reserva), ('piper', 'b', reserva)]))
+
+    def test_gemini(self):
+        import base64, io, tempfile, numpy as np, voz
+        from unittest import mock
+        from scipy.io import wavfile
+        f = io.BytesIO()
+        wavfile.write(f, 24000, (8000 * np.sin(np.arange(24000 * 4) / 20)).astype(np.int16))
+        def respuesta(texto):
+            visto.append(texto)
+            return {'steps': [{'type': 'model_output', 'content': [
+                {'type': 'audio', 'data': base64.b64encode(f.getvalue()).decode()}]}]}
+        visto = []
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(voz, 'DIR_LEIDOS', tmp), \
+                mock.patch.object(voz, 'GEMINI_ESPERA', 0), \
+                mock.patch.object(voz, '_pedir_gemini', lambda c, k: respuesta(c['input'][0]['content'][0]['text'])):
+            guion = 'a' * 60
+            self.assertEqual(voz._tts_gemini(guion, tmp, 1, {}, 'k').shape[1], 2)
+            voz._tts_gemini(guion, tmp, 1, {}, 'k')
+            self.assertEqual(visto, [guion])                        # la segunda vez sale de lo guardado
+            with self.assertRaises(RuntimeError):                   # audio demasiado corto para el guion
+                voz._tts_gemini('a' * 600, tmp, 1, {}, 'k')
 
 
 class TestVoces(unittest.TestCase):

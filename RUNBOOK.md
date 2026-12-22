@@ -1,4 +1,4 @@
-# RUNBOOK · Ejecución diaria de Radio Gym
+# RUNBOOK · Ejecución diaria de Onda Corta
 
 Este es el manual que sigue la tarea programada cada mañana. Está escrito para que **cualquier
 sesión de Claude, sin contexto previo**, pueda producir y publicar la sesión del día. Si algo de este
@@ -24,7 +24,8 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
 
 ## 1 · Noticias (lo haces tú)
 
-1. Lee `../daily-radio-data/noticias/GUIA.md`. Es obligatoria.
+1. Lee `../daily-radio-data/noticias/GUIA.md` y `../daily-radio-data/personaje.md` (quién habla y cómo). Son obligatorias.
+   Mira también los guiones de los últimos días para no repetir bromas ni entradas.
 2. Busca en la web las noticias de los temas de `perfil.yaml → noticias.bloques` (últimas 24–48 h).
    Usa búsquedas separadas por tema. Verifica cada dato en una fuente fiable.
 3. **La conversación** (si `perfil.yaml → noticias.conversacion.activa`): elige las 1–2 noticias con más
@@ -72,6 +73,16 @@ Objetivo: `perfil.yaml → novedades.por_sesion` canciones publicadas en los úl
 - `nota` es la etiqueta que ve Pablo (corta). No repitas novedades ya usadas: búscalas en `novedades/`.
 - Si no encuentras nada que encaje, escribe `[]`. Los huecos se rellenan con su biblioteca.
 
+**Qué suena después de cada bloque.** El locutor presenta la música, así que mira la lista antes de dar los guiones por
+buenos y ajusta la última frase de cada bloque:
+
+```bash
+F="--data ../daily-radio-data"
+python3 src/radio.py favoritas $F; python3 src/radio.py novedades $F; python3 src/radio.py seleccionar $F
+```
+
+La lista sale en orden. `construir` vuelve a elegir lo mismo. Si no coincide, basta con una transición sin nombres.
+
 ## 3 · Construir (automático)
 
 ```bash
@@ -79,9 +90,13 @@ python3 src/radio.py construir --data ../daily-radio-data
 python3 -m unittest discover -s tests
 ```
 
-**Tarda unos 10 minutos**, casi todo en generar la voz: lánzalo en segundo plano con salida a un fichero y espera a que
+**Repasa los guiones antes de lanzarlo:** la voz de Google es gratis, pero solo admite unas 10 lecturas al día, y la sesión
+gasta una por bloque. Cambiar una coma obliga a leer ese bloque otra vez.
+
+**Tarda unos 5 minutos** (unos 15 si entra la voz de reserva): lánzalo en segundo plano con salida a un fichero y espera a que
 acabe (no uses un límite de tiempo corto). Si se corta, repítelo: los bloques ya leídos no se vuelven a generar. Si la
-salida dice «AVISO: la voz principal ha fallado», la sesión sale con la voz de reserva; publícala y dilo en el aviso.
+salida dice «AVISO: la voz de Google ha fallado», la sesión sale con la voz de reserva; publícala y dilo en el aviso, con
+el motivo (403 o «not allow this host»: falta permitir `generativelanguage.googleapis.com`; 429: se acabó lo gratis del día).
 
 `construir` hace, en orden: descargar la voz y generar la música (caché), leer favoritas (issues),
 verificar novedades en YouTube y añadirlas a la bolsa, mirar los vídeos nuevos de sus voces (para
@@ -129,7 +144,7 @@ Usa como autor `-c user.name="Radio Gym" -c user.email="noreply@anthropic.com"`.
 
 Envía un mensaje corto (llega como notificación):
 
-- **ok:** "Radio Gym lista · 9 canciones (2 novedades: X, Y) · noticias: titular 1, titular 2." + enlace
+- **ok:** "Onda Corta lista · 9 canciones (2 novedades: X, Y) · noticias: titular 1, titular 2." + enlace
   https://pablofuertesgarcia.github.io/daily-radio/
 - **parcial / fallo:** qué falló, qué ha quedado publicado y si hace falta que haga algo
   (p. ej. permitir un dominio).

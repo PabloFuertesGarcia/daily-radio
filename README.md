@@ -1,4 +1,4 @@
-# Radio Gym
+# Onda Corta
 
 Una radio personal para el gimnasio: tu música (house, tech house, afro house, melódico…) con
 bloques cortos de noticias narrados entre canciones. Se genera sola cada mañana y se escucha en
@@ -51,5 +51,5 @@ El código es público; los datos no se pueden leer sin la clave, que vive en el
 
 - Las canciones suenan desde el reproductor oficial de YouTube; aquí no se copia ni se aloja música.
 - La música de fondo de las noticias es original, generada por código (`src/musica.py`).
-- La voz es una mezcla de voces de Supertonic 3 (pesos abiertos, licencia OpenRAIL); la de reserva, `davefx` de Piper. Las noticias se redactan con palabras propias y
+- La voz principal es Gemini TTS (Google), sintética. De reserva: Supertonic 3 (pesos abiertos, licencia OpenRAIL) y `davefx` de Piper. Las noticias se redactan con palabras propias y
   cada día se guardan sus fuentes.

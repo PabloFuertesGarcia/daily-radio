@@ -1,19 +1,24 @@
 """Voz y montaje de los bloques de noticias.
 
-- Voz principal: Supertonic 3, con una mezcla de sus voces (perfil.yaml → voz.mezcla). El paquete fija la versión
-  exacta del modelo que descarga de Hugging Face.
-- Voz de reserva: `davefx` (Piper), con huella comprobada. Entra sola si la principal falla.
-- Aplica el diccionario de pronunciación (data/pronunciacion.yaml) antes de leer el texto.
+- Voz principal: Gemini TTS, de Google (perfil.yaml → voz.gemini). Necesita `gemini.txt` en el repo de datos y permitir
+  el dominio generativelanguage.googleapis.com. Lee el guion tal cual: pronuncia bien sin el diccionario.
+- Primera reserva: Supertonic 3, con una mezcla de sus voces. El paquete fija la versión del modelo que descarga.
+- Segunda reserva: `davefx` (Piper), con huella comprobada. Cada reserva entra sola si falla la anterior.
+- Con las voces de reserva, aplica el diccionario de pronunciación (pronunciacion.yaml) antes de leer.
 - Monta cada bloque: sintonía o cortinilla + voz sobre base musical + cortinilla o cierre.
 - Normaliza el volumen a -14 LUFS (el nivel de YouTube) para que no haya saltos con las canciones.
 """
+import base64
 import hashlib
+import io
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 import numpy as np
@@ -78,6 +83,8 @@ RADIO = ('highpass=f=90,equalizer=f=220:t=o:w=1:g=-2,equalizer=f=3200:t=o:w=1.5:
 SUAVE = 'highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,loudnorm=I=-18:TP=-2'
 SUPERTONIC_DEFECTO = {'mezcla': {'M1': 0.65, 'M5': 0.35}, 'velocidad': 1.05, 'pasos': 16, 'pausa_frases': 0.3,
                       'pausa_parrafos': 0.55}
+COSIDO = 'cosido-2'          # cámbialo si cambia la forma de unir los trozos: invalida los bloques guardados
+TROZO_MAX = 300              # letras que el modelo lee de una vez con buen resultado
 _supertonic = {}
 
 
@@ -102,24 +109,108 @@ def mezclar_estilos(estilos, pesos):
     return base
 
 
+def trocear(parrafo, maximo=TROZO_MAX):
+    """Parte un párrafo por frases en trozos de tamaño parecido. Los trozos muy cortos se leen con prisa y otro tono."""
+    frases = re.split(r'(?<=[.!?])\s+', parrafo.strip())
+    total = len(parrafo.strip())
+    if total <= maximo or len(frases) == 1:
+        return [parrafo.strip()]
+    ideal = total / -(-total // maximo)
+    mejor = [(0.0, 0)] + [None] * len(frases)      # mejor[j]: coste de las j primeras frases y dónde empieza su último trozo
+    for j in range(1, len(frases) + 1):
+        for i in range(j):
+            largo = len(' '.join(frases[i:j]))
+            if largo <= maximo or i == j - 1:
+                coste = mejor[i][0] + (largo - ideal) ** 2
+                if mejor[j] is None or coste < mejor[j][0]:
+                    mejor[j] = (coste, i)
+    trozos, j = [], len(frases)
+    while j:
+        i = mejor[j][1]
+        trozos.insert(0, ' '.join(frases[i:j]))
+        j = i
+    return trozos
+
+
+def recortar(x, sr, margen=0.05, umbral=0.01):
+    """Quita el silencio que el modelo añade al principio y al final de cada trozo (cerca de un segundo entre los dos)."""
+    n = max(1, int(sr * 0.01))
+    nivel = np.sqrt(np.convolve(x ** 2, np.ones(n) / n, 'same'))
+    suena = np.where(nivel > umbral * max(np.max(np.abs(x)), 1e-9))[0]
+    if not len(suena):
+        return x
+    m = int(sr * margen)
+    y = x[max(0, suena[0] - m):suena[-1] + m].copy()
+    f = min(int(sr * 0.01), len(y) // 2)
+    y[:f] *= np.linspace(0, 1, f, dtype=y.dtype)
+    y[len(y) - f:] *= np.linspace(1, 0, f, dtype=y.dtype)
+    return y
+
+
+def tono(x, sr):
+    """Tono medio de la voz en hercios (autocorrelación). 0 si no hay voz clara."""
+    w, tonos = int(0.08 * sr), []
+    lo, hi = int(sr / 220), int(sr / 65)
+    for a in range(0, len(x) - w, int(0.03 * sr)):
+        t = x[a:a + w] - np.mean(x[a:a + w])
+        if np.sqrt(np.mean(t ** 2)) < 0.02:
+            continue
+        ac = np.fft.irfft(np.abs(np.fft.rfft(t, 2 * w)) ** 2)[:w]
+        k = lo + int(np.argmax(ac[lo:hi]))
+        if ac[k] > 0.45 * ac[0]:
+            tonos.append(sr / k)
+    return float(np.median(tonos)) if tonos else 0.0
+
+
+def leer_trozos(leer, trozos, sr, velocidad, repeticiones=2):
+    """Lee los trozos y repite los que desentonan: demasiado rápidos, o con el tono a más de un 5 % del resto.
+    `leer(texto, velocidad)` devuelve el audio. Se queda con la mejor toma de cada uno."""
+    tomas = [recortar(leer(t, velocidad), sr) for t in trozos]
+    ritmo = [len(t) * sr / len(x) for t, x in zip(trozos, tomas)]
+    tonos = [tono(x, sr) for x in tomas]
+    r0, t0 = np.median(ritmo), np.median([t for t in tonos if t] or [0])
+    for i, t in enumerate(trozos):
+        v = velocidad
+        if ritmo[i] > 1.12 * r0:
+            v = max(0.75, velocidad * 1.04 * r0 / ritmo[i])
+            tomas[i] = recortar(leer(t, v), sr)
+            tonos[i] = tono(tomas[i], sr)
+        for _ in range(repeticiones):
+            if not t0 or not tonos[i] or abs(tonos[i] / t0 - 1) <= 0.05:
+                break
+            x = recortar(leer(t, v), sr)
+            nuevo = tono(x, sr)
+            if nuevo and abs(nuevo / t0 - 1) < abs(tonos[i] / t0 - 1):
+                tomas[i], tonos[i] = x, nuevo
+    return tomas
+
+
 def _tts_supertonic(texto, tmp, i, estilo=None):
     """Lee un bloque. Guarda cada bloque ya leído: si el proceso se corta, al repetirlo sigue donde estaba."""
     e = {**SUPERTONIC_DEFECTO, **(estilo or {})}
-    marca = hashlib.sha256(repr((texto, i, sorted((k, str(e[k])) for k in SUPERTONIC_DEFECTO), SUAVE)).encode()).hexdigest()
+    marca = hashlib.sha256(repr((texto, i, sorted((k, str(e[k])) for k in SUPERTONIC_DEFECTO), SUAVE, COSIDO)).encode()).hexdigest()
     guardado = os.path.join(DIR_LEIDOS, marca[:24] + '.npy')
     if os.path.exists(guardado):
         return np.load(guardado)
     tts = cargar_supertonic()
     voz = mezclar_estilos([tts.get_voice_style(n) for n in e['mezcla']], list(e['mezcla'].values()))
     np.random.seed(1000 + i)                       # mismo guion → mismo audio
-    partes = []
-    for parrafo in [p.strip() for p in texto.splitlines() if p.strip()]:
-        x, _ = tts.synthesize(parrafo, voice_style=voz, total_steps=int(e['pasos']), speed=float(e['velocidad']),
-                              silence_duration=float(e['pausa_frases']), lang='es')
+
+    def leer(t, velocidad):
+        x, _ = tts.model([t], voz, int(e['pasos']), float(velocidad), 'es')
         x = np.asarray(x, np.float32).squeeze()
         if not np.isfinite(x).all() or np.sqrt(np.mean(x ** 2)) < 1e-3:
             raise RuntimeError('la voz ha devuelto un audio vacío')
-        partes += [x, np.zeros(int(float(e['pausa_parrafos']) * tts.sample_rate), np.float32)]
+        return x
+
+    trozos, pausas = [], []
+    for parrafo in [p.strip() for p in texto.splitlines() if p.strip()]:
+        t = trocear(parrafo)
+        trozos += t
+        pausas += [float(e['pausa_frases'])] * (len(t) - 1) + [float(e['pausa_parrafos'])]
+    partes = []
+    for x, p in zip(leer_trozos(leer, trozos, tts.sample_rate, float(e['velocidad'])), pausas):
+        partes += [x, np.zeros(int(p * tts.sample_rate), np.float32)]
     crudo, fino = os.path.join(tmp, f'v{i}.wav'), os.path.join(tmp, f'v{i}_44.wav')
     x = np.concatenate(partes[:-1])
     wavfile.write(crudo, tts.sample_rate, (np.clip(x, -1, 1) * 32767).astype(np.int16))
@@ -127,24 +218,93 @@ def _tts_supertonic(texto, tmp, i, estilo=None):
                    check=True)
     v = _cargar(fino)
     v = (v / (np.max(np.abs(v)) + 1e-9) * 0.9).astype(np.float32)
-    os.makedirs(DIR_LEIDOS, exist_ok=True)
-    for f in os.listdir(DIR_LEIDOS):               # solo interesan los de hoy
-        ruta = os.path.join(DIR_LEIDOS, f)
-        if time.time() - os.path.getmtime(ruta) > 86400:
-            os.remove(ruta)
-    np.save(guardado + '.tmp.npy', v)
-    os.replace(guardado + '.tmp.npy', guardado)
+    _guardar_leido(guardado, v)
     return v
 
 
-def locutar(textos, tmp, estilo=None):
-    """Lee todos los bloques con la misma voz. Si la principal falla en alguno, los lee todos con la de reserva."""
+def _guardar_leido(ruta, v):
+    os.makedirs(DIR_LEIDOS, exist_ok=True)
+    for f in os.listdir(DIR_LEIDOS):               # solo interesan los de hoy
+        vieja = os.path.join(DIR_LEIDOS, f)
+        if time.time() - os.path.getmtime(vieja) > 86400:
+            os.remove(vieja)
+    np.save(ruta + '.tmp.npy', v)
+    os.replace(ruta + '.tmp.npy', ruta)
+
+
+GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions'
+GEMINI_DEFECTO = {'modelo': 'gemini-3.8-flash-tts', 'voz': 'Iapetus', 'estilo': ''}
+GEMINI_ESPERA = 25           # segundos entre peticiones: la parte gratuita admite 3 por minuto (y unas 10 al día)
+_gemini = {'ultima': 0.0}
+
+
+def _pedir_gemini(cuerpo, clave, plazo=240):
+    r = urllib.request.Request(GEMINI_URL, json.dumps(cuerpo).encode(),
+                               {'x-goog-api-key': clave, 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(r, timeout=plazo) as f:
+        return json.load(f)
+
+
+def _tts_gemini(texto, tmp, i, estilo, clave):
+    """Lee un bloque con Gemini TTS. Un solo reintento: las peticiones gratis del día son pocas."""
+    e = {**GEMINI_DEFECTO, **(estilo or {})}
+    marca = hashlib.sha256(repr((texto, i, sorted((k, str(e[k])) for k in GEMINI_DEFECTO))).encode()).hexdigest()
+    guardado = os.path.join(DIR_LEIDOS, 'g' + marca[:24] + '.npy')
+    if os.path.exists(guardado):
+        return np.load(guardado)
+    contenido = {'type': 'text', 'text': texto}
+    if e['estilo']:
+        contenido['annotations'] = [{'type': 'speech_metadata', 'style': e['estilo']}]
+    cuerpo = {'model': e['modelo'], 'input': [{'type': 'user_input', 'content': [contenido]}],
+              'response_format': {'type': 'audio'}, 'generation_config': {'speech_config': [{'voice': e['voz']}]}}
+    for intento in (1, 2):
+        time.sleep(max(0.0, _gemini['ultima'] + GEMINI_ESPERA * intento - time.time()))
+        _gemini['ultima'] = time.time()
+        try:
+            d = _pedir_gemini(cuerpo, clave)
+            break
+        except urllib.error.HTTPError as error:
+            if intento == 2 or error.code not in (429, 500, 502, 503, 504):
+                raise RuntimeError(f'Gemini responde {error.code}') from None
+        except (urllib.error.URLError, TimeoutError) as error:
+            if intento == 2:
+                raise RuntimeError(f'Gemini no responde: {error}') from None
+    audios = [c['data'] for p in d.get('steps', []) if p.get('type') == 'model_output'
+              for c in p.get('content', []) if c.get('type') == 'audio' and c.get('data')]
+    if not audios:
+        raise RuntimeError('Gemini no ha devuelto audio')
+    sr, x = wavfile.read(io.BytesIO(base64.b64decode(audios[-1])))
+    x = recortar(x.astype(np.float32).reshape(len(x), -1)[:, 0] / 32768.0, sr, margen=0.1)
+    ritmo = len(texto) * sr / max(len(x), 1)       # lo normal son unas 15 letras por segundo
+    if not 9 <= ritmo <= 24:
+        raise RuntimeError(f'la lectura de Gemini no cuadra con el guion ({ritmo:.0f} letras por segundo)')
+    crudo, fino = os.path.join(tmp, f'g{i}.wav'), os.path.join(tmp, f'g{i}_44.wav')
+    wavfile.write(crudo, sr, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', crudo, '-ar', str(SR), '-ac', '2', fino], check=True)
+    v = _cargar(fino)
+    v = (v / (np.max(np.abs(v)) + 1e-9) * 0.9).astype(np.float32)
+    _guardar_leido(guardado, v)
+    return v
+
+
+def locutar(textos, tmp, estilo=None, pronunciacion=None, clave_gemini=None):
+    """Lee todos los bloques con la misma voz. Si una falla en alguno, los lee todos con la siguiente:
+    Gemini → Supertonic → Piper."""
     e = estilo or {}
-    if e.get('motor') == 'supertonic':
+    motor = e.get('motor')
+    if motor == 'gemini':
+        try:
+            if not clave_gemini:
+                raise RuntimeError('falta gemini.txt en el repo de datos')
+            return [_tts_gemini(t, tmp, i, e.get('gemini'), clave_gemini) for i, t in enumerate(textos, 1)], 'gemini'
+        except Exception as error:
+            print(f'· AVISO: la voz de Google ha fallado ({error}); se usa Supertonic', flush=True)
+    textos = [aplicar_pronunciacion(t, pronunciacion) for t in textos]
+    if motor in ('gemini', 'supertonic'):
         try:
             return [_tts_supertonic(t, tmp, i, e) for i, t in enumerate(textos, 1)], 'supertonic'
         except Exception as error:
-            print(f'· AVISO: la voz principal ha fallado ({error}); se usa la de reserva', flush=True)
+            print(f'· AVISO: Supertonic ha fallado ({error}); se usa la última reserva, Piper', flush=True)
         e = e.get('reserva') or {}
     descargar_voz()
     return [_tts(t, tmp, i, e) for i, t in enumerate(textos, 1)], 'piper'
@@ -199,7 +359,7 @@ def _mp3(x, path, tmp):
                     '-ar', str(SR), '-codec:a', 'libmp3lame', '-q:a', '3', path], check=True)
 
 
-def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=None, contexto=None):
+def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=None, contexto=None, clave_gemini=None):
     """textos: un guion por bloque. contexto: por bloque, {'entrada': 'sintonia'|'nada',
     'salida': 'cortinilla'|'cierre'|'nada'} (ver radio.contexto_bloques). Devuelve las rutas de los MP3.
 
@@ -215,7 +375,8 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
                              'salida': 'cierre' if i == n - 1 else 'cortinilla'} for i in range(n)]
     rutas = []
     with tempfile.TemporaryDirectory() as tmp:
-        voces, _ = locutar([aplicar_pronunciacion(t, pronunciacion) for t in textos], tmp, estilo)
+        voces, motor = locutar(textos, tmp, estilo, pronunciacion, clave_gemini)
+        print(f'· voz usada: {motor}', flush=True)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
             if ctx['entrada'] == 'sintonia':
                 x = _solapar(intro * 0.6, _sobre_base(voz, base), 1.6)

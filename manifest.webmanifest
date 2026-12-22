@@ -1,6 +1,6 @@
 {
-  "name": "Radio Gym",
-  "short_name": "Radio Gym",
+  "name": "Onda Corta",
+  "short_name": "Onda Corta",
   "description": "Tu música y las noticias del día para el gimnasio",
   "start_url": "./",
   "scope": "./",
