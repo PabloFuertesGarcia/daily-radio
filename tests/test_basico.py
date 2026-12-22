@@ -204,6 +204,29 @@ class TestReservas(unittest.TestCase):
         self.assertEqual(res, seleccion.reservas(plan, PERFIL, p, {'sesiones': []}, fecha, 'gimnasio', n=3))
 
 
+class TestVozReserva(unittest.TestCase):
+    def test_mezcla_de_voces(self):
+        import numpy as np
+        import voz
+        from types import SimpleNamespace as V
+        a = V(ttl=np.zeros((1, 2), np.float32), dp=np.zeros((1, 2), np.float32))
+        b = V(ttl=np.ones((1, 2), np.float32), dp=np.ones((1, 2), np.float32))
+        m = voz.mezclar_estilos([a, b], [65, 35])
+        self.assertTrue(np.allclose(m.ttl, 0.35) and m.ttl.dtype == np.float32)
+
+    def test_si_falla_la_principal_todo_va_con_la_reserva(self):
+        import voz
+        from unittest import mock
+        def principal(texto, tmp, i, estilo=None):
+            if i == 2:
+                raise RuntimeError('fallo a mitad')
+            return 'principal'
+        with mock.patch.object(voz, '_tts_supertonic', principal), mock.patch.object(voz, 'descargar_voz'), \
+                mock.patch.object(voz, '_tts', lambda t, tmp, i, e=None: ('reserva', e)):
+            r, motor = voz.locutar(['a', 'b'], '/tmp', {'motor': 'supertonic', 'reserva': {'velocidad': 1.05}})
+        self.assertEqual((motor, r), ('piper', [('reserva', {'velocidad': 1.05})] * 2))
+
+
 class TestVoces(unittest.TestCase):
     def test_rss_de_youtube(self):
         import youtube

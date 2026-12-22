@@ -11,7 +11,7 @@
   ├─ [criterio]  busca novedades musicales  → data/novedades/FECHA.json
   │
   └─ [código]    radio.py construir
-        preparar      voz davefx (HF, huella sha256) + música de fondo (determinista) → .cache/
+        preparar      voz Supertonic 3 + reserva davefx (HF) + música de fondo (determinista) → .cache/
         favoritas     issues "Favoritas" del repo privado → favoritas.json (y las cierra)
         novedades     verifica en YouTube (oEmbed) → añade a canciones.json
         seleccionar   plantilla + pesos + historial + favoritas → .build/plan.json

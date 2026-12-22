@@ -79,6 +79,10 @@ python3 src/radio.py construir --data ../daily-radio-data
 python3 -m unittest discover -s tests
 ```
 
+**Tarda unos 10 minutos**, casi todo en generar la voz: lánzalo en segundo plano con salida a un fichero y espera a que
+acabe (no uses un límite de tiempo corto). Si se corta, repítelo: los bloques ya leídos no se vuelven a generar. Si la
+salida dice «AVISO: la voz principal ha fallado», la sesión sale con la voz de reserva; publícala y dilo en el aviso.
+
 `construir` hace, en orden: descargar la voz y generar la música (caché), leer favoritas (issues),
 verificar novedades en YouTube y añadirlas a la bolsa, mirar los vídeos nuevos de sus voces (para
 «Para ver luego»; si falla, sigue sin ellos), elegir canciones y verificar que se pueden

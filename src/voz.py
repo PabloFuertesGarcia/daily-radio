@@ -1,6 +1,8 @@
 """Voz y montaje de los bloques de noticias.
 
-- Descarga la voz `davefx` (Piper, español de España) desde Hugging Face y comprueba su huella.
+- Voz principal: Supertonic 3, con una mezcla de sus voces (perfil.yaml → voz.mezcla). El paquete fija la versión
+  exacta del modelo que descarga de Hugging Face.
+- Voz de reserva: `davefx` (Piper), con huella comprobada. Entra sola si la principal falla.
 - Aplica el diccionario de pronunciación (data/pronunciacion.yaml) antes de leer el texto.
 - Monta cada bloque: sintonía o cortinilla + voz sobre base musical + cortinilla o cierre.
 - Normaliza el volumen a -14 LUFS (el nivel de YouTube) para que no haya saltos con las canciones.
@@ -11,6 +13,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 
 import numpy as np
@@ -25,6 +28,7 @@ VOZ = {
     'es_ES-davefx-medium.onnx.json': '7d82d069eccca0f87963bd23c33166fe1ef6d24a6b231543931bfe692397f256',
 }
 DIR_VOZ = os.path.join(CACHE, 'voz')
+DIR_LEIDOS = os.path.join(CACHE, 'leidos')
 MODELO = os.path.join(DIR_VOZ, 'es_ES-davefx-medium.onnx')
 
 
@@ -69,6 +73,81 @@ ESTILO_DEFECTO = {'velocidad': 1.0, 'expresividad': 0.667, 'ritmo_variable': 0.8
                   'procesado_radio': False, 'pausa_frases': 0.35}
 RADIO = ('highpass=f=90,equalizer=f=220:t=o:w=1:g=-2,equalizer=f=3200:t=o:w=1.5:g=4,'
          'equalizer=f=8000:t=o:w=1:g=2,acompressor=threshold=-20dB:ratio=4:attack=5:release=90:makeup=4')
+
+
+SUAVE = 'highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=2,loudnorm=I=-18:TP=-2'
+SUPERTONIC_DEFECTO = {'mezcla': {'M1': 0.65, 'M5': 0.35}, 'velocidad': 1.05, 'pasos': 16, 'pausa_frases': 0.3,
+                      'pausa_parrafos': 0.55}
+_supertonic = {}
+
+
+def cargar_supertonic():
+    """Carga el modelo (y lo descarga la primera vez). Lanza una excepción si no se puede."""
+    if 'tts' not in _supertonic:
+        os.environ.setdefault('SUPERTONIC_CACHE_DIR', os.path.join(CACHE, 'supertonic'))
+        from supertonic import TTS
+        _supertonic['tts'] = TTS()
+    return _supertonic['tts']
+
+
+def mezclar_estilos(estilos, pesos):
+    """Media ponderada de varias voces del modelo: da una voz intermedia. Los pesos se normalizan."""
+    total = float(sum(pesos))
+    if not estilos or total <= 0:
+        raise ValueError('la mezcla de voces está vacía')
+    base = estilos[0]
+    for campo in ('ttl', 'dp'):
+        suma = sum(getattr(s, campo) * (p / total) for s, p in zip(estilos, pesos))
+        setattr(base, campo, suma.astype(getattr(base, campo).dtype))
+    return base
+
+
+def _tts_supertonic(texto, tmp, i, estilo=None):
+    """Lee un bloque. Guarda cada bloque ya leído: si el proceso se corta, al repetirlo sigue donde estaba."""
+    e = {**SUPERTONIC_DEFECTO, **(estilo or {})}
+    marca = hashlib.sha256(repr((texto, i, sorted((k, str(e[k])) for k in SUPERTONIC_DEFECTO), SUAVE)).encode()).hexdigest()
+    guardado = os.path.join(DIR_LEIDOS, marca[:24] + '.npy')
+    if os.path.exists(guardado):
+        return np.load(guardado)
+    tts = cargar_supertonic()
+    voz = mezclar_estilos([tts.get_voice_style(n) for n in e['mezcla']], list(e['mezcla'].values()))
+    np.random.seed(1000 + i)                       # mismo guion → mismo audio
+    partes = []
+    for parrafo in [p.strip() for p in texto.splitlines() if p.strip()]:
+        x, _ = tts.synthesize(parrafo, voice_style=voz, total_steps=int(e['pasos']), speed=float(e['velocidad']),
+                              silence_duration=float(e['pausa_frases']), lang='es')
+        x = np.asarray(x, np.float32).squeeze()
+        if not np.isfinite(x).all() or np.sqrt(np.mean(x ** 2)) < 1e-3:
+            raise RuntimeError('la voz ha devuelto un audio vacío')
+        partes += [x, np.zeros(int(float(e['pausa_parrafos']) * tts.sample_rate), np.float32)]
+    crudo, fino = os.path.join(tmp, f'v{i}.wav'), os.path.join(tmp, f'v{i}_44.wav')
+    x = np.concatenate(partes[:-1])
+    wavfile.write(crudo, tts.sample_rate, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', crudo, '-af', SUAVE, '-ar', str(SR), '-ac', '2', fino],
+                   check=True)
+    v = _cargar(fino)
+    v = (v / (np.max(np.abs(v)) + 1e-9) * 0.9).astype(np.float32)
+    os.makedirs(DIR_LEIDOS, exist_ok=True)
+    for f in os.listdir(DIR_LEIDOS):               # solo interesan los de hoy
+        ruta = os.path.join(DIR_LEIDOS, f)
+        if time.time() - os.path.getmtime(ruta) > 86400:
+            os.remove(ruta)
+    np.save(guardado + '.tmp.npy', v)
+    os.replace(guardado + '.tmp.npy', guardado)
+    return v
+
+
+def locutar(textos, tmp, estilo=None):
+    """Lee todos los bloques con la misma voz. Si la principal falla en alguno, los lee todos con la de reserva."""
+    e = estilo or {}
+    if e.get('motor') == 'supertonic':
+        try:
+            return [_tts_supertonic(t, tmp, i, e) for i, t in enumerate(textos, 1)], 'supertonic'
+        except Exception as error:
+            print(f'· AVISO: la voz principal ha fallado ({error}); se usa la de reserva', flush=True)
+        e = e.get('reserva') or {}
+    descargar_voz()
+    return [_tts(t, tmp, i, e) for i, t in enumerate(textos, 1)], 'piper'
 
 
 def _tts(texto, tmp, i, estilo=None):
@@ -128,7 +207,6 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
       entra directamente (la canción anterior ya hace de música) con la base suave por debajo.
     - salida 'cortinilla' si después suena una canción, 'cierre' si es lo último, 'nada' si sigue otro bloque.
     """
-    descargar_voz()
     intro, cortinilla, base, cierre = (_cargar(os.path.join(dir_musica, f'{k}.wav'))
                                        for k in ('intro', 'stinger', 'bed', 'outro'))
     os.makedirs(dir_salida, exist_ok=True)
@@ -137,8 +215,8 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
                              'salida': 'cierre' if i == n - 1 else 'cortinilla'} for i in range(n)]
     rutas = []
     with tempfile.TemporaryDirectory() as tmp:
-        for i, (texto, ctx) in enumerate(zip(textos, contexto), 1):
-            voz = _tts(aplicar_pronunciacion(texto, pronunciacion), tmp, i, estilo)
+        voces, _ = locutar([aplicar_pronunciacion(t, pronunciacion) for t in textos], tmp, estilo)
+        for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
             if ctx['entrada'] == 'sintonia':
                 x = _solapar(intro * 0.6, _sobre_base(voz, base), 1.6)
             else:

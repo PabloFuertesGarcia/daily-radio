@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.13.0 · 2026-12-22
+- Voz nueva: Supertonic 3 con una mezcla de sus voces (`perfil.yaml → voz.mezcla`). Funciona sin tarjeta gráfica.
+- La voz anterior (Piper davefx) queda de reserva y entra sola, en todos los bloques, si la principal falla.
+- Los bloques ya leídos se guardan un día en `.cache/leidos`: si `construir` se corta, al repetirlo sigue donde estaba.
+- Nuevo test `TestVozReserva`.
+
 ## 1.12.0 · 2026-12-22
 - Contraseña además del enlace: lo publicado se puede cifrar con una clave derivada de las dos cosas (PBKDF2). La web la
   pide una vez por navegador y no la guarda. Se activa con `radio.py activar-contrasena`. Nuevo test `TestContrasena`.

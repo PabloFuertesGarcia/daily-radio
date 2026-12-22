@@ -73,8 +73,14 @@ def cmd_modo(a, d):
 def cmd_preparar(a, d=None):
     import musica
     import voz
+    if d and (d.perfil.get('voz') or {}).get('motor') == 'supertonic':
+        try:
+            voz.cargar_supertonic()
+            log('voz principal lista (Supertonic)')
+        except Exception as e:                 # al generar se volverá a intentar y, si no, entra la reserva
+            log(f'la voz principal no está disponible: {e}')
     voz.descargar_voz()
-    log('voz lista')
+    log('voz de reserva lista')
     ver = os.path.join(DIR_MUSICA, 'version.txt')
     actual = open(ver).read().strip() if os.path.exists(ver) else ''
     if actual != musica.VERSION or not all(os.path.exists(os.path.join(DIR_MUSICA, f'{k}.wav'))
