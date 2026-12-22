@@ -371,12 +371,14 @@ def cmd_voces(a, d):
     import youtube
     voces = d.perfil.get('voces') or []
     dias = (d.perfil.get('voces_opciones') or {}).get('dias', 3)
+    max_voz = (d.perfil.get('voces_opciones') or {}).get('max_por_voz', 2)
     corte = dt.datetime.combine(a.fecha, dt.time(6, 0), tzinfo=comun.TZ) - dt.timedelta(days=dias)
     nuevos = []
     for v in voces:
         for canal in v.get('youtube') or []:
-            for x in youtube.ultimos_videos(canal):
-                if x['fecha'] >= corte:
+            recientes = [x for x in youtube.ultimos_videos(canal) if x['fecha'] >= corte]
+            for x in sorted(recientes, key=lambda x: x['fecha'], reverse=True)[:max_voz]:
+                if x['id']:
                     nuevos.append({'voz': v['nombre'], 'id': x['id'], 'titulo': x['titulo'],
                                    'fecha': x['fecha'].astimezone(comun.TZ).date().isoformat()})
     nuevos.sort(key=lambda x: x['fecha'], reverse=True)
