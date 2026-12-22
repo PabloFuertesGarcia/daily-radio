@@ -90,8 +90,8 @@ python3 src/radio.py construir --data ../daily-radio-data
 python3 -m unittest discover -s tests
 ```
 
-**Repasa los guiones antes de lanzarlo:** la voz de Google es gratis, pero solo admite unas 10 lecturas al día, y la sesión
-gasta una por bloque. Cambiar una coma obliga a leer ese bloque otra vez.
+**Repasa los guiones antes de lanzarlo:** la voz de Google es gratis, pero con un número limitado de lecturas al día y por
+minuto, y la sesión gasta una por bloque. Cambiar una coma obliga a leer ese bloque otra vez.
 
 **Tarda unos 5 minutos** (unos 15 si entra la voz de reserva): lánzalo en segundo plano con salida a un fichero y espera a que
 acabe (no uses un límite de tiempo corto). Si se corta, repítelo: los bloques ya leídos no se vuelven a generar. Si la

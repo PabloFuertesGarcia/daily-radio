@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.15.0 · 2026-12-22
+- La voz de Google variaba de un bloque a otro: ahora se igualan el color y el volumen de cada tramo a una lectura de referencia
+  (`voz.gemini.referencia`; `voz.referencia()` la calcula). El tono no se toca.
+- Dos modelos de Gemini en cadena (`voz.gemini.modelos`), siempre el mismo para toda la sesión. Espera más larga al reintentar.
+- Nuevo test `test_igualar_la_voz`.
+
 ## 1.14.1 · 2026-12-22
 - Arreglado: la web se quedaba en blanco hasta bajar todos los audios (unos 10 MB; 11 segundos con 8 Mbps). Ahora se abre al
   momento y los audios bajan por detrás, primero el que toca. Si uno falla, lo dice y se reintenta con el botón grande.

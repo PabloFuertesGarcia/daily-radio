@@ -248,6 +248,17 @@ class TestVozReserva(unittest.TestCase):
                 r, motor = voz.locutar(['a', 'b'], '/tmp', {'motor': 'gemini', 'reserva': reserva}, None, 'k')
         self.assertEqual((motor, r), ('piper', [('piper', 'a', reserva), ('piper', 'b', reserva)]))
 
+    def test_igualar_la_voz(self):
+        import numpy as np, voz
+        def habla(hz, brillo):                       # «voz» con armónicos y pausas
+            t = np.arange(voz.SR * 24) / voz.SR
+            x = sum(np.sin(2 * np.pi * hz * k * t) / k ** brillo for k in range(1, 60)) * (np.sin(2 * np.pi * t / 3) > -0.8)
+            return np.stack([0.3 * x / np.max(np.abs(x))] * 2, 1).astype(np.float32)
+        ref = voz.referencia(habla(110, 1.0))
+        r = voz.referencia(voz.igualar(habla(104, 1.2), ref))
+        antes = np.abs(np.array(voz.referencia(habla(104, 1.2))['color']) - ref['color']).mean()
+        self.assertLess(np.abs(np.array(r['color']) - ref['color']).mean(), antes / 2)
+
     def test_gemini(self):
         import base64, io, tempfile, numpy as np, voz
         from unittest import mock

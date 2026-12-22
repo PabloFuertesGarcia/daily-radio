@@ -234,7 +234,8 @@ def _guardar_leido(ruta, v):
 
 GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 GEMINI_DEFECTO = {'modelo': 'gemini-3.8-flash-tts', 'voz': 'Iapetus', 'estilo': ''}
-GEMINI_ESPERA = 25           # segundos entre peticiones: la parte gratuita admite 3 por minuto (y unas 10 al día)
+GEMINI_MODELOS = ('gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts')   # cada uno tiene su propio cupo diario
+GEMINI_ESPERA = 30           # segundos entre peticiones: la parte gratuita tiene límite por minuto y por día
 _gemini = {'ultima': 0.0}
 
 
@@ -258,12 +259,14 @@ def _tts_gemini(texto, tmp, i, estilo, clave):
     cuerpo = {'model': e['modelo'], 'input': [{'type': 'user_input', 'content': [contenido]}],
               'response_format': {'type': 'audio'}, 'generation_config': {'speech_config': [{'voice': e['voz']}]}}
     for intento in (1, 2):
-        time.sleep(max(0.0, _gemini['ultima'] + GEMINI_ESPERA * intento - time.time()))
+        time.sleep(max(0.0, _gemini['ultima'] + GEMINI_ESPERA * (3 if intento == 2 else 1) - time.time()))
         _gemini['ultima'] = time.time()
         try:
             d = _pedir_gemini(cuerpo, clave)
             break
         except urllib.error.HTTPError as error:
+            if error.code == 429 and 'perday' in error.read().decode('utf-8', 'replace').lower():
+                raise RuntimeError('se ha acabado lo gratis de hoy') from None
             if intento == 2 or error.code not in (429, 500, 502, 503, 504):
                 raise RuntimeError(f'Gemini responde {error.code}') from None
         except (urllib.error.URLError, TimeoutError) as error:
@@ -287,6 +290,79 @@ def _tts_gemini(texto, tmp, i, estilo, clave):
     return v
 
 
+def leer_gemini(textos, tmp, estilo, clave):
+    """Todos los bloques con el mismo modelo, e igualados a la voz de referencia (`voz.gemini.referencia`)."""
+    modelos = estilo.get('modelos') or GEMINI_MODELOS
+    for n, modelo in enumerate(modelos):
+        try:
+            voces = [_tts_gemini(t, tmp, i, {**estilo, 'modelo': modelo}, clave) for i, t in enumerate(textos, 1)]
+            break
+        except RuntimeError as error:
+            if n == len(modelos) - 1:
+                raise
+            print(f'· {modelo}: {error}; se prueba con {modelos[n + 1]}', flush=True)
+    ref = estilo.get('referencia')
+    return [igualar(v, ref) for v in voces] if ref else voces
+
+
+BANDAS = (90, 180, 300, 450, 650, 950, 1400, 2000, 3000, 4500, 7000, 11000)
+
+
+def color(x, sr):
+    """Reparto de la energía por bandas, en decibelios respecto a su media: el timbre medio de la voz."""
+    w = 2048
+    t = np.lib.stride_tricks.sliding_window_view(x, w)[::w // 2] * np.hanning(w)
+    e = np.abs(np.fft.rfft(t, axis=1)) ** 2
+    total = e.sum(1)
+    p = e[total > np.percentile(total, 40)].mean(0)
+    f = np.fft.rfftfreq(w, 1 / sr)
+    d = np.array([10 * np.log10(p[(f >= a) & (f < b)].mean() + 1e-12) for a, b in zip(BANDAS, BANDAS[1:])])
+    return d - d.mean()
+
+
+def referencia(v):
+    """Color de una lectura que gusta, para guardarlo en el perfil."""
+    return {'color': [round(float(d), 1) for d in color(v.mean(1).astype(np.float64), SR)]}
+
+
+def partir_en_silencios(x, sr, cada=20.0):
+    """Cortes en las pausas, en tramos de unos `cada` segundos: Gemini cambia de voz también dentro de una lectura."""
+    n = int(sr * 0.02)
+    nivel = np.sqrt(np.convolve(x ** 2, np.ones(n) / n, 'same'))
+    cortes, desde = [0], 0
+    while len(x) - desde > 1.5 * cada * sr:
+        a, b = int(desde + 0.7 * cada * sr), int(desde + 1.3 * cada * sr)
+        # el centro de la pausa más silenciosa y larga de la ventana
+        suave = np.convolve(nivel[a:b], np.ones(int(sr * 0.25)) / int(sr * 0.25), 'same')
+        desde = a + int(np.argmin(suave))
+        cortes.append(desde)
+    return list(zip(cortes, cortes[1:] + [len(x)]))
+
+
+def igualar(v, ref, maximo_db=6.0):
+    """Acerca el color y el volumen de cada tramo a los de la referencia, para que los bloques no parezcan grabados aparte.
+    El tono no se toca: medido con huellas de voz, corregirlo hacía que sonara a otra persona."""
+    x = v.mean(1).astype(np.float64)
+    centros = np.sqrt(np.array(BANDAS[:-1]) * np.array(BANDAS[1:], float))
+    salida = []
+    for a, b in partir_en_silencios(x, SR):
+        t = x[a:b]
+        ganancia = np.clip(np.array(ref['color']) - color(t, SR), -maximo_db, maximo_db)
+        f = np.fft.rfftfreq(1024, 1 / SR)
+        curva = 10 ** (np.interp(np.log(np.maximum(f, 20)), np.log(centros), ganancia) / 20)
+        filtro = np.roll(np.fft.irfft(curva), 512) * np.hanning(1024)
+        t = np.convolve(t, filtro, 'same')
+        fuerte = np.abs(t) > 0.02
+        t *= 0.11 / (np.sqrt(np.mean(t[fuerte] ** 2)) + 1e-9) if fuerte.any() else 1.0
+        n = min(int(SR * 0.01), len(t) // 2)
+        t[:n] *= np.linspace(0, 1, n)
+        t[len(t) - n:] *= np.linspace(1, 0, n)
+        salida.append(t)
+    y = np.concatenate(salida)
+    y = (y / (np.max(np.abs(y)) + 1e-9) * 0.9).astype(np.float32)
+    return np.stack([y, y], 1)
+
+
 def locutar(textos, tmp, estilo=None, pronunciacion=None, clave_gemini=None):
     """Lee todos los bloques con la misma voz. Si una falla en alguno, los lee todos con la siguiente:
     Gemini → Supertonic → Piper."""
@@ -296,7 +372,7 @@ def locutar(textos, tmp, estilo=None, pronunciacion=None, clave_gemini=None):
         try:
             if not clave_gemini:
                 raise RuntimeError('falta gemini.txt en el repo de datos')
-            return [_tts_gemini(t, tmp, i, e.get('gemini'), clave_gemini) for i, t in enumerate(textos, 1)], 'gemini'
+            return leer_gemini(textos, tmp, e.get('gemini') or {}, clave_gemini), 'gemini'
         except Exception as error:
             print(f'· AVISO: la voz de Google ha fallado ({error}); se usa Supertonic', flush=True)
     textos = [aplicar_pronunciacion(t, pronunciacion) for t in textos]
