@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.11.0 · 2026-12-22
+- Nuevo comando `publicar`: sube la sesión de hoy y quita las anteriores del historial público, sin tocar el del código.
+  Usa `--force-with-lease`, así que no pisa cambios ajenos. Nuevo test `TestPublicar`.
+
 ## 1.10.0 · 2026-12-22
 - Bloque de apertura opcional «Tu día» (bloque 0, `dia.txt`): el tiempo, la agenda y el correo. Si falta el guion, la
   sesión sale sin él. El guion no se guarda en ningún repositorio. Nuevo test `test_tu_dia`.

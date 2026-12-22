@@ -110,10 +110,14 @@ Si falta `clave.txt` en el repo de datos, no publiques (la web quedaría ilegibl
 ```bash
 python3 src/radio.py registrar --data ../daily-radio-data --estado ok      # o parcial / fallo, con --nota
 # Repo público (solo si hay sesión válida):
-git add -A sesion.enc audio/ && git commit -m "Sesión AAAA-MM-DD" && git -c push.negotiate=true push
+python3 src/radio.py publicar --data ../daily-radio-data
 # Repo de datos (siempre):
 cd ../daily-radio-data && git add -A && git commit -m "Ejecución AAAA-MM-DD" && git -c push.negotiate=true push
 ```
+
+`publicar` sube la sesión de hoy y **borra las anteriores del historial público** (reescribe `main` y conserva los
+commits de código). No subas nunca `sesion.enc` ni `audio/` con un `git push` normal. Si `publicar` falla, no fuerces
+nada a mano: deja la web como está, registra `fallo` y cuenta el error.
 
 Usa como autor `-c user.name="Radio Gym" -c user.email="noreply@anthropic.com"`.
 

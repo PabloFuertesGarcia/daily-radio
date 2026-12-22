@@ -425,6 +425,64 @@ def cmd_construir(a, d):
     cmd_cifrar(a, d)
 
 
+def _git(*args, cwd, entorno=None):
+    r = subprocess.run(['git', *args], cwd=cwd, capture_output=True, text=True, env={**os.environ, **(entorno or {})})
+    if r.returncode:
+        raise SystemExit(f'git {args[0]} ha fallado: {(r.stderr or r.stdout).strip()[-400:]}')
+    return r.stdout.strip()
+
+
+FICHEROS_SESION = ('sesion.enc', 'audio')
+
+
+def publicar(raiz, fecha):
+    """Publica la sesión del día y borra del historial público las anteriores. El historial del código se conserva.
+
+    Trabaja en un clon temporal: quita sesion.enc y audio/ de todos los commits, añade un único commit con la sesión
+    de hoy y sube con --force-with-lease (si alguien ha subido algo entretanto, no lo pisa: falla)."""
+    import shutil
+    import tempfile
+    if not os.path.exists(os.path.join(raiz, 'sesion.enc')):
+        raise SystemExit('no hay sesion.enc: ejecuta antes construir')
+    claros = [f for f in os.listdir(os.path.join(raiz, 'audio')) if not f.endswith('.bin')]
+    if claros or os.path.exists(os.path.join(raiz, 'sesion.json')):
+        raise SystemExit('hay ficheros sin cifrar en la carpeta web: ejecuta antes cifrar')
+    cambios = [x.split(maxsplit=1)[1] for x in _git('status', '--porcelain', cwd=raiz).splitlines()]
+    sucio = [x for x in cambios if not x.startswith(('sesion.enc', 'audio/'))]
+    if sucio:
+        raise SystemExit('hay cambios de código sin commit: ' + ', '.join(sucio))
+    if _git('rev-parse', '--is-shallow-repository', cwd=raiz) == 'true':
+        _git('fetch', '-q', '--unshallow', 'origin', cwd=raiz)
+    _git('fetch', '-q', 'origin', '+main:refs/remotes/origin/main', cwd=raiz)   # explícito: un clon puede no seguir la rama
+    remoto = _git('rev-parse', 'origin/main', cwd=raiz)
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', remoto, 'HEAD'], cwd=raiz).returncode:
+        raise SystemExit('el repositorio remoto tiene cambios que no están aquí: haz git pull antes')
+    url = _git('remote', 'get-url', 'origin', cwd=raiz)
+    autor = ['-c', 'user.name=Radio Gym', '-c', 'user.email=noreply@anthropic.com']
+    with tempfile.TemporaryDirectory() as tmp:
+        clon = os.path.join(tmp, 'web')
+        _git('clone', '-q', '--no-local', '--single-branch', raiz, clon, cwd=tmp)
+        _git(*autor, 'filter-branch', '-f', '--prune-empty', '--index-filter',
+             'git rm -r -q --cached --ignore-unmatch ' + ' '.join(FICHEROS_SESION), 'HEAD', cwd=clon,
+             entorno={'FILTER_BRANCH_SQUELCH_WARNING': '1'})
+        shutil.rmtree(os.path.join(clon, 'audio'), ignore_errors=True)
+        shutil.copy(os.path.join(raiz, 'sesion.enc'), clon)
+        shutil.copytree(os.path.join(raiz, 'audio'), os.path.join(clon, 'audio'))
+        _git('add', '-A', *FICHEROS_SESION, cwd=clon)
+        _git(*autor, 'commit', '-q', '-m', f'Sesión {fecha}', cwd=clon)
+        n = len(_git('log', '--format=%h', '--', *FICHEROS_SESION, cwd=clon).splitlines())
+        if n != 1:
+            raise SystemExit(f'esperaba una sola sesión en el historial y hay {n}: no se sube nada')
+        _git('push', '-q', f'--force-with-lease=main:{remoto}', url, 'HEAD:main', cwd=clon)
+    _git('fetch', '-q', 'origin', '+main:refs/remotes/origin/main', cwd=raiz)
+    _git('reset', '-q', '--mixed', 'origin/main', cwd=raiz)
+    return _git('rev-parse', '--short', 'HEAD', cwd=raiz)
+
+
+def cmd_publicar(a, d):
+    log(f'publicada en {publicar(RAIZ_WEB, a.fecha.isoformat())}: solo queda la sesión de hoy en el historial')
+
+
 def cmd_registrar(a, d):
     plan = leer_json(PLAN, {'items': [], 'modo': '?'})
     if a.estado in ('ok', 'parcial') and plan.get('items'):
@@ -482,7 +540,7 @@ def cmd_mantenimiento(a, d):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
-                                        'reservas', 'montar', 'validar', 'cifrar', 'construir', 'registrar', 'mantenimiento'])
+                                        'reservas', 'montar', 'validar', 'cifrar', 'construir', 'publicar', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())
     ap.add_argument('--modo', choices=['gimnasio', 'camino', 'nada'])

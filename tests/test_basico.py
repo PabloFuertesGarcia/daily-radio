@@ -120,6 +120,47 @@ class Pruebas(unittest.TestCase):
 
 
 
+class TestPublicar(unittest.TestCase):
+    def test_solo_queda_la_sesion_de_hoy(self):
+        import subprocess
+        import tempfile
+        from radio import publicar
+
+        def git(cwd, *args):
+            return subprocess.run(['git', '-c', 'user.name=T', '-c', 'user.email=t@t', *args], cwd=cwd, check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        def escribir(ruta, texto):
+            os.makedirs(os.path.dirname(ruta), exist_ok=True)
+            with open(ruta, 'w') as f:
+                f.write(texto)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            remoto, local = os.path.join(tmp, 'r.git'), os.path.join(tmp, 'l')
+            git(tmp, 'init', '-q', '--bare', '-b', 'main', remoto)
+            git(tmp, 'clone', '-q', remoto, local)
+            git(local, 'checkout', '-q', '-B', 'main')
+            for i in range(3):
+                escribir(os.path.join(local, 'codigo.py'), f'v{i}')
+                git(local, 'add', '-A')
+                git(local, 'commit', '-qm', f'codigo {i}')
+                escribir(os.path.join(local, 'sesion.enc'), f'sesion {i}')
+                escribir(os.path.join(local, 'audio', 'noticias-1.bin'), f'audio {i}')
+                git(local, 'add', '-A')
+                git(local, 'commit', '-qm', f'Sesión {i}')
+            git(local, 'push', '-q', 'origin', 'main')
+            git(local, 'config', '--unset-all', 'remote.origin.fetch')   # clon que no sigue la rama remota
+            git(local, 'update-ref', 'refs/remotes/origin/main', 'HEAD~2')
+            for dia in ('hoy', 'manana'):                 # dos días seguidos
+                escribir(os.path.join(local, 'sesion.enc'), dia)
+                publicar(local, dia)
+            log = git(remoto, 'log', '--format=%s', 'main').splitlines()
+            self.assertEqual(log, ['Sesión manana', 'codigo 2', 'codigo 1', 'codigo 0'])
+            self.assertEqual(git(remoto, 'show', 'main:sesion.enc'), 'manana')
+            self.assertEqual(git(remoto, 'show', 'main:codigo.py'), 'v2')
+            self.assertEqual(git(local, 'status', '--porcelain'), '')
+
+
 class TestReservas(unittest.TestCase):
     def test_reservas_del_mismo_genero_sin_repetir(self):
         p, fecha = pool(), dt.date(2026, 12, 21)
