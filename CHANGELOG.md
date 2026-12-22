@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.14.1 · 2026-12-22
+- Arreglado: la web se quedaba en blanco hasta bajar todos los audios (unos 10 MB; 11 segundos con 8 Mbps). Ahora se abre al
+  momento y los audios bajan por detrás, primero el que toca. Si uno falla, lo dice y se reintenta con el botón grande.
+- Al recargar, el navegador puede reutilizar los audios ya bajados.
+
 ## 1.14.0 · 2026-12-22
 - La radio se llama **Onda Corta** (antes, Radio Gym) y la presenta un personaje. La dirección no cambia.
 - Voz principal: Gemini TTS. Si falla, entra Supertonic, y si no, Piper, siempre la misma voz en todos los bloques.

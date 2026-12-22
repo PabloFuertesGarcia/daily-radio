@@ -578,7 +578,13 @@ function go(i, start, solapar) {
   $('skip').disabled = false;
   mandosCancion(true);
   store.set(KEY, {fecha, idx, t: start || 0});
-  if (esVoz(it)) {
+  if (esVoz(it) && !it.src) {
+    /* el audio aún está bajando: esperar y arrancar solo, si seguimos en este bloque */
+    aud.pause(); aud.removeAttribute('src'); aud.load(); setPlayIcon(false);
+    $('msg').textContent = 'Descargando este bloque…';
+    it.desde = start; it.intentos = 0; esperando = it;
+    bajarAudios();
+  } else if (esVoz(it)) {
     if (!(solapar && esVoz(antes))) aud.pause();
     aud.src = it.src;
     aud.volume = 1;
@@ -899,7 +905,8 @@ function begin(fromIdx, t) {
 function togglePause() {
   const it = items[idx];
   if (!it || finished) return;
-  if (esVoz(it)) { aud.paused ? aud.play() : aud.pause(); }
+  if (esVoz(it) && !it.src) go(idx, it.desde || 0);
+  else if (esVoz(it)) { aud.paused ? aud.play() : aud.pause(); }
   else if (ytReady) { const p = P[act]; p.getPlayerState() === YT.PlayerState.PLAYING ? p.pauseVideo() : p.playVideo(); }
 }
 $('play').addEventListener('click', () => {
@@ -963,16 +970,43 @@ $('formContrasena').addEventListener('submit', async e => {
 });
 $('otroEnlace').addEventListener('click', () => { store.del(EKEY); bloquear('Pega tu enlace personal.'); });
 const noAbre = e => !!e && e.name === 'OperationError'; /* la clave no es la correcta (frente a un fallo de red) */
+let claveAbierta = null, version = '';
 async function cargarSesion(clave) {
-  const r = await fetch('sesion.enc?v=' + Date.now());
+  const r = await fetch('sesion.enc?v=' + Date.now(), {signal: AbortSignal.timeout(20000)});
   if (!r.ok) throw new Error('sin-sesion');
   const d = JSON.parse(new TextDecoder().decode(await descifrar(clave, await r.arrayBuffer())));
-  await Promise.all((d.items || []).filter(esVoz).map(async it => {
-    const a = await fetch(it.src + '?v=' + Date.now());
-    it.src = URL.createObjectURL(new Blob([await descifrar(clave, await a.arrayBuffer())], {type: 'audio/mpeg'}));
-  }));
+  claveAbierta = clave;
+  /* cambia con cada publicación: al recargar, el navegador reutiliza los audios que ya tiene */
+  version = encodeURIComponent(r.headers.get('etag') || r.headers.get('last-modified') || Date.now());
   return d;
 }
+async function bajarAudio(it) {
+  const a = await fetch(`${it.archivo}?v=${version}`);
+  if (!a.ok) throw new Error('http ' + a.status);
+  it.src = URL.createObjectURL(new Blob([await descifrar(claveAbierta, await a.arrayBuffer())], {type: 'audio/mpeg'}));
+}
+/* Los audios bajan de uno en uno por detrás, siempre primero el que toca: la página se abre sin esperarlos */
+let bajando = false;
+async function bajarAudios() {
+  if (bajando) return;
+  bajando = true;
+  for (;;) {
+    const quedan = items.map((it, i) => [it, i]).filter(([it]) => esVoz(it) && !it.src && (it.intentos || 0) < 3);
+    if (!quedan.length) break;
+    const ahora = idx >= 0 ? idx : saved ? saved.idx : 0;
+    const [it, i] = quedan.find(([, i]) => i >= ahora) || quedan[0];
+    try { await bajarAudio(it); }
+    catch (e) {
+      it.intentos = (it.intentos || 0) + 1;
+      if (it.intentos < 3) await new Promise(ok => setTimeout(ok, 1200 * it.intentos));
+      else if (i === idx && !finished) $('msg').textContent = SIN_AUDIO;
+    }
+    if (it.src && esperando === it) { esperando = null; if (items[idx] === it && !finished) go(idx, it.desde); }
+  }
+  bajando = false;
+}
+const SIN_AUDIO = 'No se ha podido descargar. Comprueba la conexión y toca el botón grande.';
+let esperando = null;   /* bloque que debe arrancar solo en cuanto acabe de bajar */
 async function abrir() {
   const deEnlace = claveDe(location.hash);
   if (deEnlace) { store.set(EKEY, deEnlace); history.replaceState(null, '', location.pathname + location.search); }
@@ -980,6 +1014,8 @@ async function abrir() {
   /* primero la clave guardada; si no abre, la del enlace sola (radio sin contraseña) */
   const claves = [...new Set([store.get(CKEY, null), enlace].filter(Boolean))];
   if (!claves.length) { bloquear(); return; }
+  $('app').hidden = false; $('play').disabled = true;
+  $('title').textContent = 'Abriendo la sesión…'; $('artist').textContent = '';
   let d = null;
   for (const c of claves) {
     try { d = await cargarSesion(c); store.set(CKEY, c); break; }
@@ -1006,6 +1042,9 @@ function mostrar(d) {
   $('verBox').hidden = !ver.length;
   $('paraVer').innerHTML = ver.map(v => `<li><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">${esc(v.titulo)}<small>Vídeo nuevo de ${esc(v.voz)}</small></a></li>`).join('');
   items = d.items || [];
+  for (const it of items) if (esVoz(it) && !it.archivo) { it.archivo = it.src; it.src = null; }
+  $('title').textContent = 'Dale al play cuando empieces a calentar'; $('artist').textContent = 'Música y noticias seguidas';
+  $('play').disabled = false;
   fecha = d.fecha || '';
   dur = items.map(it => esVoz(it) ? 50 : 240);
   /* recuperar las canciones cambiadas con «Otra» si se recarga la página */
@@ -1031,6 +1070,7 @@ function mostrar(d) {
     $('play').setAttribute('aria-label', 'Continuar');
     $('restart').hidden = false;
   }
+  bajarAudios();
   renderList();
 }
 abrir().catch(() => {
