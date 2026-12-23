@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Onda Corta</title>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#181b3d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -252,6 +253,7 @@ li.done{opacity:.5}
 
         <label class="interruptor">Solo noticias, por hoy<input type="checkbox" id="solo"></label>
         <label class="interruptor">Mantener la pantalla encendida<input type="checkbox" id="wake"></label>
+        <p class="nota" id="ultimoFallo" hidden></p>
         <p class="pie">Nueva sesión todos los días hacia las 6:15.</p>
       </div>
     </dialog>
@@ -533,11 +535,50 @@ function show(it) {
 }
 /* Dos reproductores de YouTube que se turnan: mientras uno suena, el otro deja cargada (en pausa y en
    silencio) la canción siguiente. Así arranca al instante y el paso entre canciones es un fundido cruzado. */
+/* Fallos de YouTube. Una canción que falla al precargarse no se vuelve a pedir; si corta una que ya sonaba, se retoma donde iba
+   y se deja de precargar; y si fallan tres canciones seguidas no se van saltando todas: se pasa a las noticias. */
+const FALLOS = 'radiogym-fallos', malas = {};
+let sinPrecarga = false, sonado = 0, reintentos = 0, seguidas = 0, arranque = 0;
+function anotarFallo(codigo, id, precarga) {
+  const l = [...store.get(FALLOS, []), {cuando: new Date().toISOString(), codigo, id, seg: Math.round(sonado), precarga}].slice(-12);
+  store.set(FALLOS, l); pintarFallo();
+}
+function pintarFallo() {
+  const l = store.get(FALLOS, []), u = l[l.length - 1];
+  $('ultimoFallo').hidden = !u;
+  if (u) $('ultimoFallo').textContent = `Último fallo de YouTube: error ${u.codigo}${u.precarga ? ' al preparar la siguiente' : ` a los ${u.seg} s`}, ${new Date(u.cuando).toLocaleString('es', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.`;
+}
+pintarFallo();
+function falloYT(codigo) {
+  const it = items[idx], i = idx, id = it && it.id;
+  if (!it || esVoz(it)) return;
+  anotarFallo(codigo, id, false);
+  if (sonado >= 1 || codigo === 5) {
+    sinPrecarga = true;
+    if (pre.p >= 0) { try { P[pre.p].stopVideo(); } catch (e) {} olvidarPrecarga(); }
+    if (reintentos < 2) {
+      reintentos++;
+      $('msg').textContent = 'YouTube ha cortado la canción. La retomamos…';
+      setTimeout(() => { if (idx === i && it.id === id && !finished) loadYT(id, Math.max(0, sonado - 1)); }, 1500 * reintentos);
+      return;
+    }
+  }
+  if (it.alt && !triedAlt) { triedAlt = true; sonado = 0; loadYT(it.alt); return; }
+  if (++seguidas >= 3) {
+    seguidas = 0;
+    const j = items.findIndex((x, n) => n > idx && esVoz(x));
+    if (j > 0) { go(j, 0); $('msg').textContent = `YouTube está cortando las canciones (error ${codigo}). Seguimos con las noticias.`; }
+    else { stopAll(); setPlayIcon(false); $('msg').textContent = `YouTube está cortando las canciones (error ${codigo}). Dale al play para reintentarlo.`; }
+    return;
+  }
+  if (it.reservas && it.reservas.length) { $('msg').textContent = 'Esta canción no se puede reproducir aquí. Ponemos otra.'; otra(); }
+  else { $('msg').textContent = 'Esta canción no se puede reproducir aquí. Pasamos a la siguiente.'; setTimeout(() => { if (idx === i) next(); }, 1200); }
+}
 function olvidarPrecarga() { pre = {p: -1, i: -1, id: '', cargando: false}; }
 function ponerDelante() { P.forEach((p, k) => { try { p.getIframe().style.zIndex = k === act ? 2 : 1; } catch (e) {} }); }
 function precargar(i) {
   const it = items[i];
-  if (!it || solo || esVoz(it) || !ytReady) return;
+  if (!it || solo || esVoz(it) || !ytReady || sinPrecarga || malas[it.id]) return;
   const k = 1 - act;
   if (pre.p === k && pre.i === i && pre.id === it.id) return;
   if (apagando && apagando.p === k) return; /* aún se está apagando: el bucle lo reintenta */
@@ -585,7 +626,7 @@ function go(i, start, solapar) {
   if (solapar && antes && !esVoz(antes)) { soltarYT(); }
   else if (solapar && esVoz(antes)) { /* el bloque de noticias termina solo con su música de cierre */ }
   else stopAll();
-  idx = Math.max(0, i); triedAlt = false; adelantado = false;
+  idx = Math.max(0, i); triedAlt = false; adelantado = false; sonado = 0; reintentos = 0;
   renderList();
   if (idx >= items.length) { finish(); return; }
   finished = false;
@@ -649,6 +690,7 @@ function eventos(k) {
       if (e.data === YT.PlayerState.ENDED && ytFor === idx && !adelantado && !esVoz(items[idx])) next();
       if (e.data === YT.PlayerState.PLAYING) {
         setPlayIcon(true);
+        arranque = performance.now();
         if (document.hidden && !(apagando && apagando.p === k)) { try { p.setVolume(100 * hueco()); } catch (err) {} }
         const it = items[idx];
         try { const d = p.getDuration(); if (it && !esVoz(it) && d) { dur[idx] = d; renderDial(); } } catch (err) {}
@@ -660,19 +702,15 @@ function eventos(k) {
       }
       if (e.data === YT.PlayerState.PAUSED && !esVoz(items[idx])) setPlayIcon(false);
     },
-    onError: () => {
-      if (pre.p === k) { olvidarPrecarga(); return; }
-      if (k !== act) return;
-      const it = items[idx];
-      if (it && it.alt && !triedAlt) { triedAlt = true; loadYT(it.alt); }
-      else if (it && it.reservas && it.reservas.length) { $('msg').textContent = 'Esta canción no se puede reproducir aquí. Ponemos otra.'; otra(); }
-      else { const i = idx; $('msg').textContent = 'Esta canción no se puede reproducir aquí. Pasamos a la siguiente.'; setTimeout(() => { if (idx === i) next(); }, 1200); }
+    onError: e => {
+      if (pre.p === k) { malas[pre.id] = true; anotarFallo(e.data, pre.id, true); olvidarPrecarga(); return; }
+      if (k === act) falloYT(e.data);
     }
   };
 }
 window.onYouTubeIframeAPIReady = () => {
   ['yt', 'yt2'].forEach((el, k) => {
-    P[k] = new YT.Player(el, {width: '100%', height: '100%', playerVars: {playsinline: 1, rel: 0}, events: eventos(k)});
+    P[k] = new YT.Player(el, {width: '100%', height: '100%', playerVars: {playsinline: 1, rel: 0, origin: location.origin}, events: eventos(k)});
   });
 };
 
@@ -720,6 +758,8 @@ setInterval(() => {
   try { estado = P[act].getPlayerState(); } catch (e) {}
   if (estado !== YT.PlayerState.PLAYING || ytFor !== idx) return;
   const t = currentTime(), d = dur[idx] || 0;
+  if (t > sonado || t < sonado - 5) sonado = t;
+  if (performance.now() - arranque > 30000) { seguidas = 0; reintentos = 0; if ($('msg').textContent.startsWith('YouTube ha cortado')) $('msg').textContent = ''; }
   if (!d) return;
   if (sigCancion && t > 8) precargar(idx + 1);
   const vol = 100 * Math.min(1, t / FADE_IN) * Math.min(1, Math.max(0, d - t) / FADE_OUT) * hueco();
@@ -797,7 +837,7 @@ function otra() {
   const c = store.get(OKEY, {});
   store.set(OKEY, {fecha, n: {...(c.fecha === fecha ? c.n : {}), [idx]: ((c.fecha === fecha && c.n[idx]) || 0) + 1}});
   vibrar(12);
-  triedAlt = false; adelantado = false;
+  triedAlt = false; adelantado = false; sonado = 0; reintentos = 0;
   if (pre.i === idx) olvidarPrecarga();
   show(it); renderList();
   if (!started) return;

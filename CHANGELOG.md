@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.20.0 · 2026-12-23
+- Fallos de YouTube: una canción que falla al precargarse ya no se vuelve a pedir en bucle (se pedía varias veces por segundo).
+- Si se corta una canción que ya sonaba, se retoma por donde iba (dos intentos) y se deja de precargar. Tras tres canciones
+  seguidas con fallo, se pasa a las noticias en vez de ir saltando.
+- El panel de la lista muestra el último fallo con su código. Se añaden `origin` y la política de `Referer` que pide YouTube.
+
 ## 1.19.0 · 2026-12-22
 - RUNBOOK: avisos útiles en «Tu día» (se configuran en el repositorio de datos).
 - Interruptor «Solo noticias, por hoy»: se salta las canciones y corta cada bloque justo antes de presentar la suya (`pie`). Al día
