@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.21.0 · 2026-12-24
+- `voces` distingue «no ha subido nada» de «no se ha podido leer el canal»: si el RSS de YouTube falla, lo dice con un AVISO
+  (el 24-12 dio «0 vídeos» por un fallo y se perdió el vídeo de una voz). `youtube.ultimos_videos` devuelve `None` en ese caso.
+  Nuevo test `test_rss_que_no_responde`.
+- RUNBOOK: repetir `voces` si avisa, contar de qué va el vídeo nuevo de una voz, párrafo de «feed» en el bloque 1, Threads como
+  último recurso y bloques más largos.
+
 ## 1.20.0 · 2026-12-23
 - Fallos de YouTube: una canción que falla al precargarse ya no se vuelve a pedir en bucle (se pedía varias veces por segundo).
 - Si se corta una canción que ya sonaba, se retoma por donde iba (dos intentos) y se deja de precargar. Tras tres canciones

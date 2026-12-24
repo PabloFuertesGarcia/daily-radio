@@ -59,9 +59,10 @@ def parsear_rss(xml_texto):
 
 
 def ultimos_videos(channel_id, reintentos=10):
-    """Últimos vídeos de un canal por su RSS público (sin cuenta ni clave). [] si falla.
+    """Últimos vídeos de un canal por su RSS público (sin cuenta ni clave). None si no se ha podido leer.
 
-    El RSS de YouTube devuelve 503 a menudo sin motivo; insistir unas cuantas veces lo resuelve."""
+    El RSS de YouTube devuelve 503 a menudo sin motivo; insistir unas cuantas veces lo resuelve. None (y no [])
+    para que quien llama distinga «no ha subido nada» de «no se ha podido mirar»."""
     url = f'https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}'
     for intento in range(reintentos):
         try:
@@ -69,5 +70,5 @@ def ultimos_videos(channel_id, reintentos=10):
                 return parsear_rss(r.read().decode('utf-8'))
         except Exception:
             time.sleep(3)
-    return []
+    return None
 

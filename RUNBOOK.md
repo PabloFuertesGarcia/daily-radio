@@ -31,16 +31,20 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
 3. **La conversación** (si `perfil.yaml → noticias.conversacion.activa`): elige las 1–2 noticias con más
    debate y busca qué se dice. Haz búsquedas específicas: "<tema> reacciones redes", "<tema> polémica",
    "<tema> opinión" (en medios de líneas distintas), "<tema> site:meneame.net" (y lee sus comentarios),
-   "forocoches <tema>" y "<tema> site:x.com". Resume las
+   "forocoches <tema>", "<tema> site:x.com" y, si nada de eso da resultados, "threads <tema>". Resume las
    2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
 4. **Tus voces** (`perfil.yaml → voces`): mira qué han dicho en los últimos 2–3 días. Primero ejecuta
-   `python3 src/radio.py voces --data ../daily-radio-data` (lista sus vídeos nuevos de YouTube) y luego
+   `python3 src/radio.py voces --data ../daily-radio-data` (lista sus vídeos nuevos de YouTube; si da un AVISO de canal sin
+   leer, repítelo, porque el RSS de YouTube falla a menudo) y luego
    busca en la web "<nombre> site:x.com", "<nombre> <tema del día>" y sus tribunas (`otros`). Si lo que
    dicen encaja con una noticia del bloque de su tema, añade una frase atribuida y con tus palabras.
-   Si han sacado un vídeo nuevo, menciónalo en una frase al final de su bloque. Reglas en
+   Si han sacado un vídeo nuevo, es que han opinado de algo: busca de qué va y cuéntalo en 2–3 frases con la otra postura,
+   y di que está en «Para ver luego». Reglas en
    `noticias/GUIA.md` → «Tus voces». Si no han dicho nada relevante, no las fuerces.
 5. **Lo que comenta la gente** (`noticias.foros`): para el tema principal de cada bloque, busca al menos un hilo
    de Forocoches, Menéame o Hacker News y cuenta qué se discute (cómo leerlos: `GUIA.md` → «Lo que comenta la gente»).
+   En el bloque 1 va un párrafo con sensación de feed: publicaciones de cuentas públicas, las respuestas, cómo lo lee cada
+   prensa y los hilos de portada con más respuestas. Los bloques son más largos desde el 24-12-2026 (`GUIA.md` → «Estructura»).
 6. **Tu día** (`noticias.tu_dia`), en `../daily-radio-data/noticias/FECHA/dia.txt`, según `GUIA.md` → «Tu día»:
    - Tiempo en Madrid: la herramienta de tiempo si la hay; si no, busca la previsión de AEMET.
    - Google Calendar: los eventos de hoy y de mañana (`list_events`).

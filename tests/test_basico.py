@@ -341,6 +341,12 @@ class TestVoces(unittest.TestCase):
 
 
 class TestConfigWeb(unittest.TestCase):
+    def test_rss_que_no_responde(self):
+        import youtube
+        from unittest import mock
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('503')), mock.patch('time.sleep'):
+            self.assertIsNone(youtube.ultimos_videos('UCx', reintentos=2))   # «no se ha podido mirar», no «nada nuevo»
+
     def test_youtube(self):
         self.assertEqual(config_web({}), {})
         self.assertEqual(config_web({'youtube': {'client_id': 'no-valido'}}), {})
