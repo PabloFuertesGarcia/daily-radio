@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.21.1 · 2026-12-26
+- RUNBOOK: los foros se miran al principio y entrando por sus portadas, no por el buscador, que casi nunca devuelve los hilos
+  del día. Si alguno se queda sin leer, se apunta en `registrar`.
+
 ## 1.21.0 · 2026-12-24
 - `voces` distingue «no ha subido nada» de «no se ha podido leer el canal»: si el RSS de YouTube falla, lo dice con un AVISO
   (el 24-12 dio «0 vídeos» por un fallo y se perdió el vídeo de una voz). `youtube.ultimos_videos` devuelve `None` en ese caso.
