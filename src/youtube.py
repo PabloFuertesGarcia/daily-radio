@@ -6,6 +6,7 @@ incrustarlo; 404/400 = no existe o es privado; -1 = error de red.
 """
 import json
 import os
+import re
 import ssl
 import time
 import urllib.error
@@ -44,17 +45,26 @@ def disponible(info):
     return info.get('estado') == 200
 
 
+def limpiar_descripcion(texto, maximo=1500):
+    """Lo que cuenta la descripción de un vídeo, sin enlaces, redes ni marcas de tiempo."""
+    lineas = [x.strip() for x in (texto or '').splitlines()]
+    utiles = [x for x in lineas if x and not re.search(r'https?://|www\.|^#|^\(?\d{1,2}:\d{2}', x)]
+    return ' '.join(utiles)[:maximo]
+
+
 def parsear_rss(xml_texto):
-    """Lee el RSS público de un canal y devuelve [{id, titulo, fecha (datetime con zona)}]."""
+    """Lee el RSS público de un canal y devuelve [{id, titulo, fecha (datetime con zona), descripcion}]."""
     import datetime as dt
     import xml.etree.ElementTree as ET
-    ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015'}
+    ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015',
+          'm': 'http://search.yahoo.com/mrss/'}
     raiz = ET.fromstring(xml_texto)
     salida = []
     for e in raiz.findall('a:entry', ns):
         vid, titulo, pub = e.findtext('yt:videoId', '', ns), e.findtext('a:title', '', ns), e.findtext('a:published', '', ns)
         if vid and pub:
-            salida.append({'id': vid, 'titulo': titulo.strip(), 'fecha': dt.datetime.fromisoformat(pub)})
+            salida.append({'id': vid, 'titulo': titulo.strip(), 'fecha': dt.datetime.fromisoformat(pub),
+                           'descripcion': limpiar_descripcion(e.findtext('.//m:description', '', ns))})
     return salida
 
 
@@ -69,6 +79,6 @@ def ultimos_videos(channel_id, reintentos=10):
             with urllib.request.urlopen(url, timeout=20, context=_CTX) as r:
                 return parsear_rss(r.read().decode('utf-8'))
         except Exception:
-            time.sleep(3)
+            time.sleep(min(3 * (intento + 1), 20))   # cada vez espera más: en total, unos dos minutos
     return None
 

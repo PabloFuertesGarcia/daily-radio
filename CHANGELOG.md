@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.24.0 · 2026-12-26
+- `voces` enseña la descripción de cada vídeo, que viene en el RSS y antes se tiraba. No viaja en la sesión.
+- Si el RSS falla, insiste unos dos minutos, y un fallo ya no borra los vídeos leídos antes ese mismo día.
+- RUNBOOK: el tema del que hablen las voces entra siempre, encaje o no con las noticias. Búsquedas propias por voz (`buscar`, `dias`).
+- Tests: descripción en `test_rss_de_youtube` y nuevo `test_un_fallo_no_borra_lo_leido`.
+
 ## 1.23.0 · 2026-12-26
 - Indicativo al abrir la sesión (`perfil.yaml → voz.indicativo`, un audio del repositorio de datos). Se iguala a la fuerza de la voz y la
   sintonía, más corta, entra por debajo de su eco. Si falta o falla, abre la sintonía de siempre. Nuevo test `test_indicativo`.
