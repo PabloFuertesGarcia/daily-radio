@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.23.0 · 2026-12-26
+- Indicativo al abrir la sesión (`perfil.yaml → voz.indicativo`, un audio del repositorio de datos). Se iguala a la fuerza de la voz y la
+  sintonía, más corta, entra por debajo de su eco. Si falta o falla, abre la sintonía de siempre. Nuevo test `test_indicativo`.
+
 ## 1.22.0 · 2026-12-26
 - Secciones habladas sobre una canción: una línea `[canción]` en el guion marca dónde entra la música, hasta 75 s antes de que calle la
   voz. La validación avisa si se pasa. «Anterior» y recargar durante la sección vuelven al bloque.

@@ -73,6 +73,7 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 | `clave.txt` | se crea una vez | Clave AES-256 (base64url) con la que se cifra lo publicado |
 | `ENLACE.md` | se crea una vez | Enlace personal de Pablo con la clave |
 | `fijas/` | tarea diaria | Canciones elegidas a mano para una sección o una petición (solo los días que hay) |
+| `indicativo/` | Claude con Pablo | Indicativo que abre la sesión, su lectura original y los guiones que lo montan |
 | `buzon.json` | `registrar` | Números de las issues «Buzón» ya contestadas |
 | `noticias/` | tarea diaria | Guiones y fuentes de cada día + `GUIA.md` |
 | `novedades/` | tarea diaria | Novedades propuestas cada día |
