@@ -466,10 +466,24 @@ def _mp3(x, path, tmp):
                     '-ar', str(SR), '-codec:a', 'libmp3lame', '-q:a', '3', path], check=True)
 
 
-def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5):
+MARCA_CANCION = re.compile(r'^[ \t]*\[canci[oó]n\][ \t]*\n?', re.I | re.M)
+SECCION_MAX = 75.0           # segundos: más tiempo por debajo de la voz se come la canción
+
+
+def separar_marca(texto):
+    """Quita la línea `[canción]` de un guion. Devuelve el texto que se lee y lo que va sobre la canción (o None)."""
+    m = MARCA_CANCION.search(texto)
+    if not m:
+        return texto.strip(), None
+    sobre = MARCA_CANCION.sub('', texto[m.end():]).strip()
+    return MARCA_CANCION.sub('', texto).strip(), sobre or None
+
+
+def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5, sobre=None):
     """Segundo de la lectura en que el locutor empieza a presentar la canción: ahí entra la música por debajo.
     La presentación es el último párrafo (o sus últimas frases, si es largo). El sitio se calcula por la proporción de
-    letras y se ajusta a la pausa más clara de alrededor. None si no hay manera de saberlo."""
+    letras y se ajusta a la pausa más clara de alrededor. None si no hay manera de saberlo.
+    Con `sobre` (lo que va tras la marca `[canción]`), la música entra ahí aunque sea una sección entera."""
     texto = texto.strip()
     dura = len(v) / SR
     if not texto or dura < minimo * 2:
@@ -478,7 +492,10 @@ def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5):
     frases = re.split(r'(?<=[.!?…])\s+', texto.split('\n')[-1].strip())
     while len(frases) > 1 and len(' '.join(frases)) * ritmo > maximo:
         frases.pop(0)
+    if sobre:
+        frases, maximo = [sobre], SECCION_MAX
     quedan = min(max(len(' '.join(frases)) * ritmo, minimo), maximo)
+    margen = max(2.5, quedan * 0.08)               # cuanto más largo, menos exacto es el cálculo por letras
     paso = SR // 100
     nivel = np.abs(v).reshape(len(v), -1).max(1)[:len(v) // paso * paso].reshape(-1, paso).max(1)
     mejor, inicio = None, None
@@ -488,8 +505,8 @@ def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5):
         elif not callado and inicio is not None:
             t, largo, inicio = inicio / 100, (i - inicio) / 100, None
             lejos = abs(t + largo / 2 - (dura - quedan))
-            if largo >= 0.12 and lejos <= 2.5 and dura - t >= minimo and (mejor is None or largo - 0.12 * lejos > mejor[0]):
-                mejor = (largo - 0.12 * lejos, t)
+            if largo >= 0.12 and lejos <= margen and dura - t >= minimo and (mejor is None or largo - 0.3 * lejos / margen > mejor[0]):
+                mejor = (largo - 0.3 * lejos / margen, t)
     return round(mejor[1] if mejor else dura - quedan, 2)
 
 
@@ -512,11 +529,12 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
     contexto = contexto or [{'entrada': 'sintonia' if i == 0 else 'nada',
                              'salida': 'cierre' if i == n - 1 else 'cortinilla'} for i in range(n)]
     rutas, pies = [], []
+    textos, sobre = zip(*map(separar_marca, textos))
     with tempfile.TemporaryDirectory() as tmp:
         voces, motor = locutar(textos, tmp, estilo, pronunciacion, clave_gemini)
         print(f'· voz usada: {motor}', flush=True)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
-            entra = momento_de_la_cancion(voz, textos[i - 1]) if ctx['salida'] == 'cancion' else None
+            entra = momento_de_la_cancion(voz, textos[i - 1], sobre=sobre[i - 1]) if ctx['salida'] == 'cancion' else None
             # fondo «noche»: se aparta al hablar. El primer bloque sigue donde acaba la sintonía (8 s menos 1,6 de cruce)
             # y los demás empiezan en otro punto, para que no suenen igual
             mezcla = {'nivel': 0.13, 'abierto': 0.21, 'desfase': int((6.4 + (i - 1) * 37) * SR)} if noche else {}

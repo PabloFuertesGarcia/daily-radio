@@ -3,7 +3,7 @@
 ## Flujo diario
 
 ```
-05:45  Tarea programada L-V (Claude, sesión nueva cada día; lista hacia las 06:15)
+05:45  Tarea programada, todos los días (Claude, sesión nueva cada día; lista hacia las 06:15)
   │  clona daily-radio (público) + daily-radio-data (privado)
   │  lee RUNBOOK.md, perfil.yaml, DECISIONES.md
   │
@@ -72,6 +72,8 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 | `gemini.txt` | Pablo | Clave gratuita de Google AI Studio para la voz principal |
 | `clave.txt` | se crea una vez | Clave AES-256 (base64url) con la que se cifra lo publicado |
 | `ENLACE.md` | se crea una vez | Enlace personal de Pablo con la clave |
+| `fijas/` | tarea diaria | Canciones elegidas a mano para una sección o una petición (solo los días que hay) |
+| `buzon.json` | `registrar` | Números de las issues «Buzón» ya contestadas |
 | `noticias/` | tarea diaria | Guiones y fuentes de cada día + `GUIA.md` |
 | `novedades/` | tarea diaria | Novedades propuestas cada día |
 | `ejecuciones.jsonl` | `registrar` | Una línea por ejecución: estado y nota |
@@ -90,7 +92,12 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
  "para_ver": [{"voz": "…", "id": "<vídeo>", "titulo": "…", "fecha": "AAAA-MM-DD"}]}
 ```
 
-`pie` (opcional) es el segundo del bloque en que empieza a sonar la canción siguiente por debajo de la voz.
+`pie` (opcional) es el segundo del bloque en que empieza a sonar la canción siguiente por debajo de la voz. Lo normal es el último
+párrafo del guion; con una línea `[canción]` puede ser una sección entera (`voz.separar_marca`, 75 s como mucho). Mientras la voz habla
+sobre la canción, «anterior» y la recarga vuelven al bloque (`punto()` en la web), para no perder la sección.
+
+**Buzón:** la web abre una issue «Buzón FECHA» ya escrita en el repositorio privado, como las favoritas. `radio.py buzon` enseña las
+que faltan por contestar (solo las del dueño del repositorio) y `registrar` las apunta y las cierra si la sesión se publicó.
 
 La web reproduce en orden; si un vídeo falla prueba `alt`, luego una reserva, y si no, salta. «Otra» cambia la
 canción que suena por la siguiente reserva de su hueco (el cambio se recuerda en `localStorage` si se recarga).

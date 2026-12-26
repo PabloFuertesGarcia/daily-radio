@@ -8,7 +8,7 @@ Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
     python3 src/radio.py construir --data ../daily-radio-data       # todo lo demás, con validación
     python3 src/radio.py registrar --data ../daily-radio-data --estado ok
 
-Subcomandos sueltos: preparar, favoritas, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
+Subcomandos sueltos: preparar, buzon, favoritas, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
 registrar, mantenimiento. `construir` termina cifrando: en la carpeta web solo quedan sesion.enc y
 audio/*.bin (la copia legible queda en .build/publicada/). `--fecha AAAA-MM-DD` vale para todos (por defecto, hoy en Madrid).
 """
@@ -116,6 +116,67 @@ def cmd_favoritas(a, d):
     log(f'favoritas nuevas: {nuevas} (total {len(fav["ids"])})')
 
 
+BUZON = os.path.join(BUILD, 'buzon.json')
+
+
+def mensajes_buzon(issues, contestados, dueno=REPO_DATOS.split('/')[0]):
+    """Mensajes sin contestar que Pablo ha mandado desde la web, del más antiguo al más nuevo."""
+    return [{'numero': x['number'], 'fecha': (x.get('created_at') or '')[:10], 'texto': (x.get('body') or '').strip()[:1000]}
+            for x in sorted(issues, key=lambda x: x['number'])
+            if re.match(r'buz[oó]n\b', x.get('title') or '', re.I) and x['number'] not in contestados
+            and (x.get('user') or {}).get('login', '').lower() == dueno.lower()
+            and 'pull_request' not in x and (x.get('body') or '').strip()]
+
+
+def cmd_buzon(a, d):
+    """Enseña los mensajes para Telmo. Se dan por contestados al registrar una sesión publicada."""
+    r = subprocess.run(['gh', 'api', f'repos/{REPO_DATOS}/issues?state=open&per_page=100'], capture_output=True, text=True)
+    if r.returncode != 0:
+        escribir_json(BUZON, {'fecha': a.fecha.isoformat(), 'numeros': []})
+        log(f'AVISO: no se pudo leer el buzón: {r.stderr.strip()[:200]}')
+        return
+    msgs = mensajes_buzon(json.loads(r.stdout), leer_json(d.p('buzon.json'), {'contestados': []})['contestados'])
+    escribir_json(BUZON, {'fecha': a.fecha.isoformat(), 'numeros': [m['numero'] for m in msgs]})
+    log(f'buzón: {len(msgs)} mensajes nuevos')
+    for m in msgs:
+        print(f"--- mensaje {m['numero']} ({m['fecha']})\n{m['texto']}", flush=True)
+
+
+def cerrar_buzon(a, d):
+    """Apunta como contestados los mensajes leídos hoy y cierra sus issues."""
+    leidos = leer_json(BUZON, {})
+    if leidos.get('fecha') != a.fecha.isoformat() or not leidos.get('numeros'):
+        return
+    hechos = leer_json(d.p('buzon.json'), {'contestados': []})
+    hechos['contestados'] = sorted({*hechos['contestados'], *leidos['numeros']})
+    escribir_json(d.p('buzon.json'), hechos)       # aunque no se pudiera cerrar la issue, no se contesta dos veces
+    for n in leidos['numeros']:
+        subprocess.run(['gh', 'api', '-X', 'PATCH', f'repos/{REPO_DATOS}/issues/{n}', '-f', 'state=closed'], capture_output=True)
+    log(f'buzón: {len(leidos["numeros"])} mensajes contestados')
+
+
+def leer_fijas(a, d):
+    """fijas/FECHA.json: canciones que tienen que sonar tras un bloque. Solo las que se pueden reproducir."""
+    import youtube
+    lista = [f for f in leer_json(d.p('fijas', f'{a.fecha}.json'), []) if re.fullmatch(r'[A-Za-z0-9_-]{11}', f.get('id', ''))]
+    if not lista:
+        return []
+    info = youtube.consultar_varios([f['id'] for f in lista])
+    ok, conocidas = [], {c['id'] for c in d.pool['canciones']}
+    for f in lista:
+        if not youtube.disponible(info.get(f['id'], {})):
+            log(f'AVISO: la canción fija del bloque {f.get("bloque")} no se puede reproducir: {f["artista"]} – {f["titulo"]}. '
+                'Busca otro vídeo o quita la sección del guion')
+            continue
+        ok.append(f)
+        if f['id'] not in conocidas:
+            d.pool['canciones'].append({'id': f['id'], 'titulo': f['titulo'], 'artistas': f.get('artistas') or [f['artista']],
+                                        'genero': f.get('genero') or 'sin_clasificar', 'listas': [],
+                                        'añadida': a.fecha.isoformat(), 'estado': 200, 'origen': 'fija'})
+            d.guardar_pool()
+    return ok
+
+
 def cmd_novedades(a, d):
     """Verifica data/novedades/FECHA.json (lo escribe la tarea) y añade las válidas a la bolsa."""
     import youtube
@@ -157,6 +218,7 @@ def cmd_seleccionar(a, d):
         return
     novedades = leer_json(NOV_OK, [])
     plan = seleccion.seleccionar(d.perfil, d.pool, d.historial, novedades, a.fecha, modo, d.favoritas)
+    plan = seleccion.poner_fijas(plan, leer_fijas(a, d))
     # Comprobar que todo se puede reproducir; sustituir lo que no
     malos = set()
     estado_pool = {c['id']: c for c in d.pool['canciones']}
@@ -340,6 +402,8 @@ def validar_sesion(ruta_sesion=SESION, comprobar_audio=True):
                     errores.append(f'item {i}: volumen fuera de rango ({lufs} LUFS)')
                 if 'pie' in it and not 0 < it['pie'] < dur:
                     errores.append(f'item {i}: la canción entraría fuera del audio ({it["pie"]} s)')
+                if 'pie' in it and dur - it['pie'] > voz.SECCION_MAX + 3:
+                    errores.append(f'item {i}: la voz tapa la canción {dur - it["pie"]:.0f} s')
                 if not 15 <= dur <= 240:
                     errores.append(f'item {i}: duración rara ({dur:.0f} s)')
         elif it.get('tipo') == 'cancion':
@@ -562,6 +626,7 @@ def cmd_registrar(a, d):
             'noticias': sum(1 for p in plan['items'] if p['tipo'] == 'noticias')})
         d.historial['sesiones'] = d.historial['sesiones'][-400:]
         escribir_json(d.p('historial.json'), d.historial)
+        cerrar_buzon(a, d)
     linea = {'fecha': a.fecha.isoformat(), 'hora': dt.datetime.now(comun.TZ).strftime('%H:%M'),
              'estado': a.estado, 'modo': plan.get('modo'), 'nota': a.nota or ''}
     with open(d.p('ejecuciones.jsonl'), 'a', encoding='utf-8') as f:
@@ -607,7 +672,7 @@ def cmd_mantenimiento(a, d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('comando', choices=['modo', 'preparar', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
+    ap.add_argument('comando', choices=['modo', 'preparar', 'buzon', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
                                         'reservas', 'montar', 'validar', 'cifrar', 'construir', 'publicar', 'activar-contrasena', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())
