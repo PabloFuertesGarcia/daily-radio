@@ -28,9 +28,10 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    Mira también los guiones de los últimos días para no repetir bromas ni entradas.
 2. Busca en la web las noticias de los temas de `perfil.yaml → noticias.bloques` (últimas 24–48 h).
    Usa búsquedas separadas por tema. Verifica cada dato en una fuente fiable.
+   **Antes de cerrar los temas, mira los foros** (paso 5): si hay un buen debate sobre una noticia que encaja, cuenta para elegirla.
 3. **La conversación** (si `perfil.yaml → noticias.conversacion.activa`): elige las 1–2 noticias con más
    debate y busca qué se dice. Haz búsquedas específicas: "<tema> reacciones redes", "<tema> polémica",
-   "<tema> opinión" (en medios de líneas distintas), "<tema> site:meneame.net" (y lee sus comentarios),
+   "<tema> opinión" (en medios de líneas distintas), los hilos de Menéame (paso 5),
    "forocoches <tema>", "<tema> site:x.com" y, si nada de eso da resultados, "threads <tema>". Resume las
    2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
 4. **Tus voces** (`perfil.yaml → voces`): mira qué han dicho en los últimos 2–3 días. Primero ejecuta
@@ -41,8 +42,11 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    Si han sacado un vídeo nuevo, es que han opinado de algo: busca de qué va y cuéntalo en 2–3 frases con la otra postura,
    y di que está en «Para ver luego». Reglas en
    `noticias/GUIA.md` → «Tus voces». Si no han dicho nada relevante, no las fuerces.
-5. **Lo que comenta la gente** (`noticias.foros`): para el tema principal de cada bloque, busca al menos un hilo
-   de Forocoches, Menéame o Hacker News y cuenta qué se discute (cómo leerlos: `GUIA.md` → «Lo que comenta la gente»).
+5. **Lo que comenta la gente** (`noticias.foros`): hazlo **al principio**, junto al paso 2. Entra por las portadas con WebFetch,
+   no por el buscador: `https://www.meneame.net/`, `https://news.ycombinator.com/` y la de Forocoches. Elige los hilos con más
+   comentarios que encajen con los bloques y **ábrelos** para leer lo que se dice (en Forocoches solo se ven títulos y respuestas).
+   Objetivo: un hilo leído por dentro para el tema principal de cada bloque. Cómo leerlos: `GUIA.md` → «Lo que comenta la gente».
+   Si una portada falla, un reintento y sigue con las otras. Si algún foro se queda sin leer, dilo en la nota de `registrar`.
    En el bloque 1 va un párrafo con sensación de feed: publicaciones de cuentas públicas, las respuestas, cómo lo lee cada
    prensa y los hilos de portada con más respuestas. Los bloques son más largos desde el 24-12-2026 (`GUIA.md` → «Estructura»).
 6. **Tu día** (`noticias.tu_dia`), en `../daily-radio-data/noticias/FECHA/dia.txt`, según `GUIA.md` → «Tu día»:
