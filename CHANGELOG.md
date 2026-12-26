@@ -1,5 +1,8 @@
 # Cambios
 
+## 1.24.1 · 2026-12-26
+- RUNBOOK: resúmenes de X que llegan por correo (`noticias.correo_x`), como fuente de las voces y del feed.
+
 ## 1.24.0 · 2026-12-26
 - `voces` enseña la descripción de cada vídeo, que viene en el RSS y antes se tiraba. No viaja en la sesión.
 - Si el RSS falla, insiste unos dos minutos, y un fallo ya no borra los vídeos leídos antes ese mismo día.
