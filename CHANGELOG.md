@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.25.0 · 2026-12-26
+- La canción entra justo donde el locutor empieza a presentarla: se transcribe ese trozo de la lectura (`voz.oir_inicio`, faster-whisper
+  base) y se busca la frase. El cálculo por letras se equivocaba en 2–4 s cuando casi no hay pausa entre párrafos; queda de reserva.
+- Nueva dependencia: `faster-whisper`. Nuevo test `test_encajar_lo_que_se_oye`.
+
 ## 1.24.1 · 2026-12-26
 - RUNBOOK: resúmenes de X que llegan por correo (`noticias.correo_x`), como fuente de las voces y del feed.
 

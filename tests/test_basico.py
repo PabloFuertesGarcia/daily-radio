@@ -336,6 +336,13 @@ class TestVozReserva(unittest.TestCase):
         self.assertGreaterEqual(largo, 200 - voz.SECCION_MAX)
         self.assertEqual(voz.separar_marca('Hola.\nAdiós.'), ('Hola.\nAdiós.', None))
 
+    def test_encajar_lo_que_se_oye(self):
+        """Encuentra dónde empieza la presentación aunque el oído se equivoque en alguna palabra."""
+        import voz
+        dichas = [(p, i * 0.4) for i, p in enumerate('bebes tambien acaban pidiendo habitacion deja ahi las cuentas y me vuelvo a los platos'.split())]
+        self.assertAlmostEqual(voz.encajar(dichas, voz._palabras('Dejo ahí las cuentas y me vuelvo')), 2.0)
+        self.assertIsNone(voz.encajar(dichas, voz._palabras('Suena ahora un clásico de Chicago')))
+
     def test_indicativo(self):
         """Abre la sesión con la fuerza de la voz, la sintonía entra bajo su eco y, si falta el archivo, no pasa nada."""
         import tempfile

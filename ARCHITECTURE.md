@@ -94,7 +94,7 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 ```
 
 `pie` (opcional) es el segundo del bloque en que empieza a sonar la canción siguiente por debajo de la voz. Lo normal es el último
-párrafo del guion; con una línea `[canción]` puede ser una sección entera (`voz.separar_marca`, 75 s como mucho). Mientras la voz habla
+párrafo del guion, y el segundo exacto se encuentra transcribiendo la lectura (`voz.oir_inicio`); con una línea `[canción]` puede ser una sección entera (`voz.separar_marca`, 75 s como mucho). Mientras la voz habla
 sobre la canción, «anterior» y la recarga vuelven al bloque (`punto()` en la web), para no perder la sección.
 
 **Buzón:** la web abre una issue «Buzón FECHA» ya escrita en el repositorio privado, como las favoritas. `radio.py buzon` enseña las

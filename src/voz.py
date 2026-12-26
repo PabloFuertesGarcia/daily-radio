@@ -510,6 +510,68 @@ def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5, sobre=None):
     return round(mejor[1] if mejor else dura - quedan, 2)
 
 
+OIDO = ('Systran/faster-whisper-base', 'ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66')   # modelo que transcribe, con versión fija
+_oido = {}
+
+
+def _palabras(texto):
+    import unicodedata
+    t = ''.join(c for c in unicodedata.normalize('NFD', texto.lower()) if not unicodedata.combining(c))
+    return re.findall(r'[a-z0-9]+', t)
+
+
+def encajar(dichas, buscadas, minimo=0.6):
+    """dichas: [(palabra, segundo)]. Segundo en que empiezan las palabras buscadas, o None si no se reconocen con claridad."""
+    import difflib
+    n, mejor = len(buscadas), (minimo, None)
+    for i in range(len(dichas) - n + 1):
+        tramo = [p for p, _ in dichas[i:i + n]]
+        parecido = difflib.SequenceMatcher(None, ' '.join(tramo), ' '.join(buscadas)).ratio()
+        primera = difflib.SequenceMatcher(None, tramo[0], buscadas[0]).ratio()
+        if parecido + 0.1 * primera > mejor[0]:
+            mejor = (parecido + 0.1 * primera, dichas[i][1])
+    return mejor[1]
+
+
+def oir_inicio(v, texto, sobre, palabras=8):
+    """Escucha la lectura alrededor de donde debería empezar la presentación y devuelve el segundo exacto. None si no puede."""
+    try:
+        from scipy.signal import resample_poly
+        if 'm' not in _oido:
+            from faster_whisper import WhisperModel
+            _oido['m'] = WhisperModel(OIDO[0], device='cpu', compute_type='int8', revision=OIDO[1])
+        dura = len(v) / SR
+        espera = dura * (1 - len(sobre) / len(texto))
+        a, b = max(0.0, espera - 15), min(dura, espera + 15)
+        x = resample_poly(v[int(a * SR):int(b * SR)].mean(1), 160, 441).astype(np.float32)
+        dichas = [(p, a + w.start) for s in _oido['m'].transcribe(x, language='es', word_timestamps=True)[0]
+                  for w in s.words for p in _palabras(w.word)]
+        t = encajar(dichas, _palabras(sobre)[:palabras])
+    except Exception as e:                         # es una ayuda: sin ella queda el cálculo por letras
+        print(f'· AVISO: no se pudo escuchar la lectura para colocar la canción ({e}); se calcula por letras', flush=True)
+        return None
+    if t is None:
+        return None
+    paso = SR // 100                               # retrocede hasta donde empieza el silencio de antes de esa palabra
+    nivel = np.abs(v[:int((t + 0.15) * SR) // paso * paso]).max(1).reshape(-1, paso).max(1) < 0.03
+    fin = next((i for i in range(len(nivel) - 1, max(0, len(nivel) - 90), -1) if nivel[i]), None)
+    if fin is None:
+        return round(max(0.0, t - 0.1), 2)
+    while fin > 0 and nivel[fin - 1]:
+        fin -= 1
+    return round(fin / 100, 2)
+
+
+def entrada_de_la_cancion(v, texto, sobre=None):
+    """Dónde entra la música: escuchando la lectura y, si no se puede, con el cálculo por letras."""
+    if len(v) / SR < 7:
+        return None
+    oido = oir_inicio(v, texto, sobre or texto.strip().split('\n')[-1])
+    if oido is not None and 3.5 <= len(v) / SR - oido <= SECCION_MAX:
+        return oido
+    return momento_de_la_cancion(v, texto, sobre=sobre)
+
+
 COLA_INDICATIVO = 3.4        # segundos finales del indicativo (el eco) que suenan ya sobre la sintonía
 CORTE_SINTONIA = 3.6         # con indicativo, la sintonía empieza más adelante: así la voz no tarda en entrar
 
@@ -575,7 +637,7 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
         print(f'· voz usada: {motor}', flush=True)
         indicativo = cargar_indicativo((estilo or {}).get('indicativo'), tmp)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
-            entra = momento_de_la_cancion(voz, textos[i - 1], sobre=sobre[i - 1]) if ctx['salida'] == 'cancion' else None
+            entra = entrada_de_la_cancion(voz, textos[i - 1], sobre[i - 1]) if ctx['salida'] == 'cancion' else None
             # fondo «noche»: se aparta al hablar. El primer bloque sigue donde acaba la sintonía (8 s menos 1,6 de cruce)
             # y los demás empiezan en otro punto, para que no suenen igual
             mezcla = {'nivel': 0.13, 'abierto': 0.21, 'desfase': int((6.4 + (i - 1) * 37) * SR)} if noche else {}
