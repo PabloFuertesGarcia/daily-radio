@@ -6,6 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+import radio  # noqa: E402
 import seleccion  # noqa: E402
 from radio import con_tu_dia, config_web, contexto_bloques, modo_del_dia, validar_sesion  # noqa: E402
 
@@ -205,6 +206,28 @@ class TestReservas(unittest.TestCase):
         self.assertEqual(res, seleccion.reservas(plan, PERFIL, p, {'sesiones': []}, fecha, 'gimnasio', n=3))
 
 
+class TestFijasYBuzon(unittest.TestCase):
+    def test_cancion_fija_tras_su_bloque(self):
+        import seleccion
+        def plan():
+            return [{'tipo': 'noticias', 'bloque': 1}, {'tipo': 'cancion', 'id': 'a' * 11, 'alt': 'z' * 11},
+                    {'tipo': 'cancion', 'id': 'b' * 11}, {'tipo': 'noticias', 'bloque': 2}, {'tipo': 'cancion', 'id': 'c' * 11}]
+        def ids(p):
+            return [x.get('id', '-')[0] for x in p]
+        f = {'bloque': 2, 'titulo': 'T', 'artista': 'A', 'genero': 'afro'}
+        self.assertEqual(ids(seleccion.poner_fijas(plan(), [{**f, 'id': 'x' * 11}])), list('-ab-x'))
+        self.assertEqual(ids(seleccion.poner_fijas(plan(), [{**f, 'id': 'b' * 11}])), list('-ac-b'))   # ya salía: se cambian
+        self.assertNotIn('alt', seleccion.poner_fijas(plan(), [{**f, 'id': 'z' * 11}])[1])
+        self.assertEqual(ids(seleccion.poner_fijas(plan(), [{**f, 'bloque': 9, 'id': 'x' * 11}])), list('-ab-c'))
+
+    def test_buzon(self):
+        def issue(n, titulo, quien='PabloFuertesGarcia', texto='hola'):
+            return {'number': n, 'title': titulo, 'user': {'login': quien}, 'body': texto, 'created_at': '2026-12-26T10:00:00Z'}
+        m = radio.mensajes_buzon([issue(5, 'Buzón 2026-12-26'), issue(3, 'buzon'), issue(4, 'Favoritas 2026-12-26'),
+                                  issue(6, 'Buzón', quien='otra'), issue(7, 'Buzón', texto=' '), issue(2, 'Buzón')], [2])
+        self.assertEqual([x['numero'] for x in m], [3, 5])
+
+
 class TestVozReserva(unittest.TestCase):
     def test_mezcla_de_voces(self):
         import numpy as np
@@ -294,6 +317,24 @@ class TestVozReserva(unittest.TestCase):
         self.assertIsNone(voz.momento_de_la_cancion(habla(5), 'Hola.'))
         largo = voz.momento_de_la_cancion(habla(60), 'c' * 900)            # sin pausas ni párrafos: nunca más de 14 s
         self.assertGreaterEqual(largo, 46)
+
+    def test_seccion_sobre_una_cancion(self):
+        """La marca [canción] no se lee, y la música entra ahí aunque queden muchos segundos y varios párrafos."""
+        import numpy as np
+        import voz
+        def habla(seg):
+            return np.full((int(seg * voz.SR), 2), 0.4, np.float32)
+        def calla(seg):
+            return np.zeros((int(seg * voz.SR), 2), np.float32)
+        guion = 'a' * 1000 + '.\n[canción]\n' + 'b' * 500 + '.\n' + 'c' * 400 + '.'
+        texto, sobre = voz.separar_marca(guion)
+        self.assertNotIn('[', texto)
+        self.assertEqual(sobre, 'b' * 500 + '.\n' + 'c' * 400 + '.')
+        v = np.concatenate([habla(56), calla(0.7), habla(25), calla(0.7), habla(20)])   # la voz no va exacta con las letras
+        self.assertAlmostEqual(voz.momento_de_la_cancion(v, texto, sobre=sobre), 56, delta=0.05)
+        largo = voz.momento_de_la_cancion(habla(200), 'd' * 900, sobre='d' * 800)
+        self.assertGreaterEqual(largo, 200 - voz.SECCION_MAX)
+        self.assertEqual(voz.separar_marca('Hola.\nAdiós.'), ('Hola.\nAdiós.', None))
 
     def test_igualar_la_voz(self):
         import numpy as np, voz

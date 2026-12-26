@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.22.0 · 2026-12-26
+- Secciones habladas sobre una canción: una línea `[canción]` en el guion marca dónde entra la música, hasta 75 s antes de que calle la
+  voz. La validación avisa si se pasa. «Anterior» y recargar durante la sección vuelven al bloque.
+- `fijas/FECHA.json`: canciones elegidas a mano que suenan tras un bloque concreto (`seleccion.poner_fijas`).
+- Buzón: «Escríbele a Telmo» en el panel de la web y comando `radio.py buzon`. `registrar` da los mensajes por contestados.
+- ARCHITECTURE: la tarea sale todos los días (ponía L-V).
+- Tests nuevos: `test_seccion_sobre_una_cancion`, `test_cancion_fija_tras_su_bloque` y `test_buzon`.
+
 ## 1.21.1 · 2026-12-26
 - RUNBOOK: los foros se miran al principio y entrando por sus portadas, no por el buscador, que casi nunca devuelve los hilos
   del día. Si alguno se queda sin leer, se apunta en `registrar`.

@@ -144,6 +144,7 @@ li.done{opacity:.5}
 #likes .ok{display:block;color:var(--sol);font-size:14px}
 .campo{display:block;color:var(--suave);font-size:15px;margin-top:4px}
 .campo select{display:block;width:100%;margin:6px 0 12px;padding:12px;border-radius:10px;background:var(--capa);color:var(--tinta);border:1px solid var(--linea);font:inherit}
+#buzonTxt{display:block;width:100%;margin:0 0 10px;padding:12px;border-radius:10px;background:var(--capa);color:var(--tinta);border:1px solid var(--linea);font:inherit;font-size:16px;resize:vertical}
 .boton-sec{width:100%;min-height:52px;border-radius:14px;background:var(--capa);font-weight:700;margin-bottom:8px}
 .boton-sec:disabled{opacity:.5;cursor:default}
 .nota{color:var(--suave);font-size:15px;margin:8px 0}
@@ -237,6 +238,14 @@ li.done{opacity:.5}
           <h3>Para ver luego</h3>
           <ul id="paraVer"></ul>
         </section>
+
+        <details id="buzonBox">
+          <summary>Escríbele a Telmo</summary>
+          <p class="nota" id="buzonNota">Pídele una canción, una duda de las noticias o lo que quieras. Te contesta en la siguiente sesión.</p>
+          <textarea id="buzonTxt" rows="4" maxlength="500" aria-labelledby="buzonNota" placeholder="Ponme algo de…"></textarea>
+          <button class="boton-sec" id="buzonBtn" disabled>Enviar a Telmo</button>
+          <p class="nota" id="buzonHint" aria-live="polite"></p>
+        </details>
 
         <details id="likesBox" hidden>
           <summary><span id="resumenLikes">Te gustaron</span></summary>
@@ -384,6 +393,23 @@ $('send').addEventListener('click', () => {
   store.set(SKEY, [...store.get(SKEY, []), ...p.map(l => l.id)]);
   $('sendHint').textContent = 'Se ha abierto GitHub. Pulsa «Create» para enviarlas.';
   renderLikes();
+});
+
+/* ---------- buzón de Telmo: abre una issue ya escrita en el repositorio privado; la tarea diaria la lee ---------- */
+const BKEY = 'radiogym-buzon';
+$('buzonTxt').value = store.get(BKEY, '');
+$('buzonBtn').disabled = !($('buzonTxt').value || '').trim();
+$('buzonTxt').addEventListener('input', () => {
+  store.set(BKEY, $('buzonTxt').value); $('buzonHint').textContent = '';
+  $('buzonBtn').disabled = !$('buzonTxt').value.trim();
+});
+$('buzonBtn').addEventListener('click', () => {
+  const t = $('buzonTxt').value.trim();
+  if (!t) return;
+  const hoy = new Date().toLocaleDateString('sv-SE');
+  window.open(`https://github.com/${REPO_DATOS}/issues/new?title=${encodeURIComponent('Buzón ' + hoy)}&body=${encodeURIComponent(t)}`, '_blank', 'noopener');
+  store.del(BKEY); /* se queda en la caja por si GitHub no abre, pero no vuelve al recargar */
+  $('buzonHint').textContent = 'Se ha abierto GitHub. Pulsa «Create» para enviarlo.';
 });
 
 /* ---------- guardar en tu lista de YouTube (YouTube Data API, el permiso vive solo en esta pestaña) ---------- */
@@ -661,7 +687,11 @@ function go(i, start, solapar) {
 }
 const next = () => go(desdeAqui(idx + 1, 1), 0);
 const siguienteSolapado = () => go(desdeAqui(idx + 1, 1), 0, true);
-function prev() { currentTime() > 5 ? go(idx, 0) : go(desdeAqui(idx - 1, -1), 0); }
+/* Si el locutor aún habla sobre la canción, el punto de vuelta es el bloque, no la canción: la sección no se pierde */
+function punto() {
+  return pisando && !pisando.fin && idx > 0 && esVoz(items[idx - 1]) ? {idx: idx - 1, t: Math.floor(aud.currentTime)} : {idx, t: Math.floor(currentTime())};
+}
+function prev() { const v = punto(); if (v.idx !== idx) return go(v.idx, Math.max(0, items[v.idx].pie - 1)); currentTime() > 5 ? go(idx, 0) : go(desdeAqui(idx - 1, -1), 0); }
 
 /* El locutor ha callado (o algo lo ha cortado): la canción sube. Si es una pausa del usuario, no */
 function callado() {
@@ -768,10 +798,10 @@ setInterval(() => {
   if (!adelantado && sig && d - t < SOLAPE) { adelantado = true; siguienteSolapado(); }
   else if (!adelantado && !sig && d - t < 0.6) { adelantado = true; next(); }
 }, 100);
-setInterval(() => { if (started && !finished && idx >= 0 && idx < items.length) store.set(KEY, {fecha, idx, t: Math.floor(currentTime())}); }, 5000);
+setInterval(() => { if (started && !finished && idx >= 0 && idx < items.length) store.set(KEY, {fecha, ...punto()}); }, 5000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && started && !finished) {
-    store.set(KEY, {fecha, idx, t: Math.floor(currentTime())});
+    store.set(KEY, {fecha, ...punto()});
     if (ytReady && !esVoz(items[idx])) { try { P[act].setVolume(100 * hueco()); } catch (e) {} }
   }
   if (document.visibilityState === 'visible' && $('wake').checked && !lock) wakeOn();

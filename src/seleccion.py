@@ -133,6 +133,24 @@ def seleccionar(perfil, pool, historial, novedades, fecha, modo, favoritas=None)
     return plan
 
 
+def poner_fijas(plan, fijas):
+    """Coloca canciones elegidas a mano (una sección o una petición) justo después de su bloque de noticias."""
+    for f in fijas:
+        i = next((k + 1 for k, p in enumerate(plan) if p['tipo'] == 'noticias' and p.get('bloque') == f.get('bloque')), None)
+        if i is None or i >= len(plan) or plan[i]['tipo'] == 'noticias':
+            continue
+        nueva = {'tipo': 'cancion', 'id': f['id'], 'titulo': f['titulo'], 'artista': f['artista'], 'genero': f.get('genero'),
+                 'nota': f.get('nota') or 'Elegida para hoy', 'origen': 'fija'}
+        ya = next((k for k, p in enumerate(plan) if p.get('id') == f['id']), None)
+        if ya is not None and ya != i:             # ya salía en otro hueco: se cambian de sitio
+            plan[ya] = plan[i]
+        plan[i] = nueva
+        for p in plan:
+            if p.get('alt') == f['id']:
+                p.pop('alt')
+    return plan
+
+
 def reemplazar(plan, i, perfil, pool, historial, fecha, modo, favoritas, no_validos):
     """Sustituye la canción del hueco i por otra del mismo género que no esté en no_validos."""
     g = plan[i]['genero']
