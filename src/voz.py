@@ -510,6 +510,46 @@ def momento_de_la_cancion(v, texto, maximo=14.0, minimo=3.5, sobre=None):
     return round(mejor[1] if mejor else dura - quedan, 2)
 
 
+COLA_INDICATIVO = 3.4        # segundos finales del indicativo (el eco) que suenan ya sobre la sintonía
+CORTE_SINTONIA = 3.6         # con indicativo, la sintonía empieza más adelante: así la voz no tarda en entrar
+
+
+def cargar_indicativo(ruta, tmp):
+    """El indicativo es un extra: si falta o no se puede leer, la sesión abre con la sintonía de siempre."""
+    if not ruta:
+        return None
+    try:
+        wav = os.path.join(tmp, 'indicativo.wav')
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', ruta, '-ar', str(SR), '-ac', '2', wav], check=True)
+        x = _cargar(wav)
+        if not 2 <= len(x) / SR <= 15:
+            raise ValueError(f'dura {len(x) / SR:.0f} s')
+        return x
+    except (OSError, ValueError, subprocess.CalledProcessError) as e:
+        print(f'· AVISO: la sesión sale sin indicativo ({e})', flush=True)
+        return None
+
+
+def _fuerza(x):
+    """Volumen de las partes habladas: el de los tramos más fuertes, sin contar pausas ni ecos."""
+    p = SR // 20
+    r = np.sqrt(np.mean(x[:len(x) // p * p].reshape(-1, p * x.shape[1]) ** 2, axis=1))
+    return float(np.percentile(r, 85)) + 1e-9
+
+
+def abrir_con_indicativo(indicativo, sintonia, voz):
+    """Indicativo con la misma fuerza que la voz, y la sintonía entrando por debajo de su eco."""
+    a = indicativo * min(_fuerza(voz) / _fuerza(indicativo), 0.98 / (np.max(np.abs(indicativo)) + 1e-9))
+    b = sintonia[int(CORTE_SINTONIA * SR):].copy()
+    k = min(int(1.5 * SR), len(b))
+    b[:k] *= np.linspace(0, 1, k, dtype=np.float32)[:, None]
+    desde = max(0, len(a) - int(COLA_INDICATIVO * SR))
+    x = np.zeros((max(len(a), desde + len(b)), 2), np.float32)
+    x[:len(a)] += a
+    x[desde:desde + len(b)] += b
+    return x
+
+
 def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=None, contexto=None, clave_gemini=None):
     """textos: un guion por bloque. contexto: por bloque, {'entrada': 'sintonia'|'dial'|'nada',
     'salida': 'cortinilla'|'cierre'|'nada'} (ver radio.contexto_bloques). Devuelve las rutas de los MP3 y,
@@ -533,6 +573,7 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
     with tempfile.TemporaryDirectory() as tmp:
         voces, motor = locutar(textos, tmp, estilo, pronunciacion, clave_gemini)
         print(f'· voz usada: {motor}', flush=True)
+        indicativo = cargar_indicativo((estilo or {}).get('indicativo'), tmp)
         for i, (voz, ctx) in enumerate(zip(voces, contexto), 1):
             entra = momento_de_la_cancion(voz, textos[i - 1], sobre=sobre[i - 1]) if ctx['salida'] == 'cancion' else None
             # fondo «noche»: se aparta al hablar. El primer bloque sigue donde acaba la sintonía (8 s menos 1,6 de cruce)
@@ -541,7 +582,8 @@ def montar_bloques(textos, dir_musica, dir_salida, pronunciacion=None, estilo=No
             if entra is not None:
                 mezcla |= {'hasta': entra, 'salida': 0.3}
             if ctx['entrada'] == 'sintonia':
-                x = _solapar(intro * 0.6, _sobre_base(voz, base, **mezcla), 1.6)
+                abre = intro * 0.6 if indicativo is None else abrir_con_indicativo(indicativo, intro * 0.6, voz)
+                x = _solapar(abre, _sobre_base(voz, base, **mezcla), 1.6)
             elif ctx['entrada'] == 'dial':
                 x = _solapar(dial(semilla=i), _sobre_base(voz, base, entrada=0.45, realce=False, **mezcla), 0.9)
             else:

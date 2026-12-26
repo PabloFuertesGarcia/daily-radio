@@ -325,7 +325,10 @@ def cmd_noticias(a, d):
     for f in os.listdir(DIR_AUDIO) if os.path.isdir(DIR_AUDIO) else []:
         if f.startswith('noticias-') and f.endswith('.mp3'):
             os.remove(os.path.join(DIR_AUDIO, f))
-    rutas, pies = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, d.perfil.get('voz'),
+    estilo = dict(d.perfil.get('voz') or {})
+    if estilo.get('indicativo'):
+        estilo['indicativo'] = d.p(estilo['indicativo'])
+    rutas, pies = voz.montar_bloques(textos, DIR_MUSICA, DIR_AUDIO, d.pronunciacion, estilo,
                                      contexto_bloques(plan['items']), leer_clave_gemini(d))
     por_bloque = dict(zip(bloques, pies))
     for p in plan['items']:

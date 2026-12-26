@@ -336,6 +336,23 @@ class TestVozReserva(unittest.TestCase):
         self.assertGreaterEqual(largo, 200 - voz.SECCION_MAX)
         self.assertEqual(voz.separar_marca('Hola.\nAdiós.'), ('Hola.\nAdiós.', None))
 
+    def test_indicativo(self):
+        """Abre la sesión con la fuerza de la voz, la sintonía entra bajo su eco y, si falta el archivo, no pasa nada."""
+        import tempfile
+        import numpy as np
+        import voz
+        t = np.arange(9 * voz.SR) / voz.SR
+        ident = np.stack([0.1 * np.sin(2 * np.pi * 300 * t)] * 2, 1).astype(np.float32)
+        habla = np.stack([0.4 * np.sin(2 * np.pi * 200 * t)] * 2, 1).astype(np.float32)
+        sintonia = np.full((8 * voz.SR, 2), 0.05, np.float32)
+        x = voz.abrir_con_indicativo(ident, sintonia, habla)
+        self.assertAlmostEqual(len(x) / voz.SR, 9 - voz.COLA_INDICATIVO + 8 - voz.CORTE_SINTONIA, delta=0.01)
+        self.assertAlmostEqual(voz._fuerza(x[:5 * voz.SR]) / voz._fuerza(habla), 1, delta=0.05)
+        self.assertLess(np.max(np.abs(x)), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(voz.cargar_indicativo(os.path.join(tmp, 'no-existe.mp3'), tmp))
+            self.assertIsNone(voz.cargar_indicativo(None, tmp))
+
     def test_igualar_la_voz(self):
         import numpy as np, voz
         def habla(hz, brillo):                       # «voz» con armónicos y pausas
