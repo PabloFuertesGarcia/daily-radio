@@ -34,14 +34,12 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    "<tema> opinión" (en medios de líneas distintas), los hilos de Menéame (paso 5),
    "forocoches <tema>", "<tema> site:x.com" y, si nada de eso da resultados, "threads <tema>". Resume las
    2–3 posturas principales según `noticias/GUIA.md` → «La conversación». Si no hay debate real, no lo añadas.
-4. **Tus voces** (`perfil.yaml → voces`): mira qué han dicho en los últimos 2–3 días. Primero ejecuta
-   `python3 src/radio.py voces --data ../daily-radio-data` (lista sus vídeos nuevos de YouTube; si da un AVISO de canal sin
-   leer, repítelo, porque el RSS de YouTube falla a menudo) y luego
-   busca en la web "<nombre> site:x.com", "<nombre> <tema del día>" y sus tribunas (`otros`). Si lo que
-   dicen encaja con una noticia del bloque de su tema, añade una frase atribuida y con tus palabras.
-   Si han sacado un vídeo nuevo, es que han opinado de algo: busca de qué va y cuéntalo en 2–3 frases con la otra postura,
-   y di que está en «Para ver luego». Reglas en
-   `noticias/GUIA.md` → «Tus voces». Si no han dicho nada relevante, no las fuerces.
+4. **Tus voces** (`perfil.yaml → voces`): hazlo **antes de cerrar los temas**. De lo que hablen se habla en la radio, **encaje o no** con
+   las noticias del día: el tema tiene sitio fijo en su bloque.
+   - `python3 src/radio.py voces --data ../daily-radio-data` lista sus vídeos nuevos con su descripción, que dice de qué van. Si da un
+     AVISO de canal sin leer, repítelo en un par de minutos.
+   - A los que tienen `buscar`, WebSearch en modo `extended` con esas búsquedas, todos los días. Vale lo publicado en sus últimos `dias`.
+   - Reglas en `noticias/GUIA.md` → «Tus voces». No te lo saltes por falta de tiempo: antes, recorta una noticia secundaria.
 5. **Lo que comenta la gente** (`noticias.foros`): hazlo **al principio**, junto al paso 2. Entra por las portadas con WebFetch,
    no por el buscador: `https://www.meneame.net/`, `https://news.ycombinator.com/` y la de Forocoches. Elige los hilos con más
    comentarios que encajen con los bloques y **ábrelos** para leer lo que se dice (en Forocoches solo se ven títulos y respuestas).

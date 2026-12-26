@@ -396,6 +396,24 @@ class TestVoces(unittest.TestCase):
         v = youtube.parsear_rss(xml)
         self.assertEqual([(x['id'], x['titulo'], x['fecha'].date().isoformat()) for x in v],
                          [('Kp_RD-ceai8', 'Un vídeo', '2026-12-08')])
+        self.assertEqual(v[0]['descripcion'], '')
+        con = xml.replace('</entry>', '<m:group xmlns:m="http://search.yahoo.com/mrss/"><m:description>Habla de vivienda.\n\n'
+                          '00:00 Inicio\nMi web: https://x.es\nY de alquiler.</m:description></m:group></entry>')
+        self.assertEqual(youtube.parsear_rss(con)[0]['descripcion'], 'Habla de vivienda. Y de alquiler.')
+
+    def test_un_fallo_no_borra_lo_leido(self):
+        import tempfile
+        from types import SimpleNamespace as N
+        from unittest import mock
+        hoy = dt.date(2026, 12, 26)
+        d = N(perfil={'voces': [{'nombre': 'Ana', 'youtube': ['UCx']}]})
+        video = {'id': 'a' * 11, 'titulo': 'T', 'fecha': dt.datetime(2026, 12, 25, 18, tzinfo=dt.timezone.utc), 'descripcion': 'De qué va'}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(radio, 'VOCES', os.path.join(tmp, 'voces.json')):
+            for respuesta in ([video], None):
+                with mock.patch('youtube.ultimos_videos', return_value=respuesta):
+                    radio.cmd_voces(N(fecha=hoy), d)
+                self.assertEqual(len(radio.leer_json(radio.VOCES)['videos']), 1)
+            self.assertEqual(set(radio.para_ver('2026-12-26')['para_ver'][0]), {'voz', 'id', 'titulo', 'fecha'})   # la descripción no viaja
 
 
 class TestConfigWeb(unittest.TestCase):

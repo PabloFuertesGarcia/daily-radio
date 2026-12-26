@@ -478,21 +478,26 @@ def cmd_voces(a, d):
     dias = (d.perfil.get('voces_opciones') or {}).get('dias', 3)
     max_voz = (d.perfil.get('voces_opciones') or {}).get('max_por_voz', 2)
     corte = dt.datetime.combine(a.fecha, dt.time(6, 0), tzinfo=comun.TZ) - dt.timedelta(days=dias)
+    antes = leer_json(VOCES, {})
+    antes = antes.get('videos', []) if antes.get('fecha') == a.fecha.isoformat() else []
     nuevos, sin_leer = [], []
     for v in voces:
         for canal in v.get('youtube') or []:
             videos = youtube.ultimos_videos(canal)
             if videos is None:
                 sin_leer.append(v['nombre'])
+                nuevos += [x for x in antes if x['voz'] == v['nombre'] and x not in nuevos]   # lo ya leído hoy no se pierde
                 continue
             recientes = [x for x in videos if x['fecha'] >= corte]
             for x in sorted(recientes, key=lambda x: x['fecha'], reverse=True)[:max_voz]:
                 if x['id']:
                     nuevos.append({'voz': v['nombre'], 'id': x['id'], 'titulo': x['titulo'],
-                                   'fecha': x['fecha'].astimezone(comun.TZ).date().isoformat()})
+                                   'fecha': x['fecha'].astimezone(comun.TZ).date().isoformat(),
+                                   'descripcion': x.get('descripcion', '')})
     nuevos.sort(key=lambda x: x['fecha'], reverse=True)
     escribir_json(VOCES, {'fecha': a.fecha.isoformat(), 'videos': nuevos[:6]})
-    log(f'voces: {len(nuevos)} vídeos nuevos' + ''.join(f'\n  · {x["voz"]}: {x["titulo"]} ({x["fecha"]})' for x in nuevos[:6]))
+    log(f'voces: {len(nuevos)} vídeos nuevos' + ''.join(f'\n  · {x["voz"]}: {x["titulo"]} ({x["fecha"]})\n    {x.get("descripcion") or "(sin descripción)"}'
+                                                      for x in nuevos[:6]))
     if sin_leer:
         log(f'AVISO: no se ha podido leer el canal de {", ".join(sin_leer)}; repite «voces» en un par de minutos')
 
