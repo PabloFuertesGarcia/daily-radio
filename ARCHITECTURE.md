@@ -97,6 +97,9 @@ GitHub Pages gratis exige repo público y no tiene login. Por eso lo publicado v
 párrafo del guion, y el segundo exacto se encuentra transcribiendo la lectura (`voz.oir_inicio`); con una línea `[canción]` puede ser una sección entera (`voz.separar_marca`, 75 s como mucho). Mientras la voz habla
 sobre la canción, «anterior» y la recarga vuelven al bloque (`punto()` en la web), para no perder la sección.
 
+**Inventario:** `radio.py inventario` comprueba, antes de gastar voz, que todo lo recibido (vídeos, correos de X) consta en
+`fuentes.md` como contado, en breve o fuera con su motivo.
+
 **Buzón:** la web abre una issue «Buzón FECHA» ya escrita en el repositorio privado, como las favoritas. `radio.py buzon` enseña las
 que faltan por contestar (solo las del dueño del repositorio) y `registrar` las apunta y las cierra si la sesión se publicó.
 

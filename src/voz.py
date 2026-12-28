@@ -240,7 +240,7 @@ GEMINI_ESPERA = 30           # segundos entre peticiones: la parte gratuita tien
 _gemini = {'ultima': 0.0}
 
 
-def _pedir_gemini(cuerpo, clave, plazo=240):
+def _pedir_gemini(cuerpo, clave, plazo=400):
     r = urllib.request.Request(GEMINI_URL, json.dumps(cuerpo).encode(),
                                {'x-goog-api-key': clave, 'Content-Type': 'application/json'})
     with urllib.request.urlopen(r, timeout=plazo) as f:

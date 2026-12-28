@@ -8,7 +8,7 @@ Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
     python3 src/radio.py construir --data ../daily-radio-data       # todo lo demás, con validación
     python3 src/radio.py registrar --data ../daily-radio-data --estado ok
 
-Subcomandos sueltos: preparar, buzon, favoritas, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
+Subcomandos sueltos: preparar, buzon, inventario, favoritas, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
 registrar, mantenimiento. `construir` termina cifrando: en la carpeta web solo quedan sesion.enc y
 audio/*.bin (la copia legible queda en .build/publicada/). `--fecha AAAA-MM-DD` vale para todos (por defecto, hoy en Madrid).
 """
@@ -114,6 +114,37 @@ def cmd_favoritas(a, d):
                        capture_output=True)
     escribir_json(d.p('favoritas.json'), fav)
     log(f'favoritas nuevas: {nuevas} (total {len(fav["ids"])})')
+
+
+MAX_BLOQUE = 330             # segundos: más es una charla, no un bloque
+
+
+def revisar_inventario(fuentes, videos):
+    """Avisos si algo de lo que llegó (vídeos, correos de X) no consta en el inventario de fuentes.md."""
+    m = re.search(r'^## Inventario[^\n]*\n(.*?)(?=^## |\Z)', fuentes or '', re.S | re.M)
+    if not m:
+        return ['fuentes.md no tiene el apartado «Inventario»']
+    lineas = [x.strip() for x in m[1].splitlines() if x.strip().startswith('- ')]
+    avisos = [] if lineas else ['el inventario está vacío']
+    for x in lineas:
+        e = re.match(r'- \[(contado|en breve|fuera)(:\s*[^\]]+)?\]', x)
+        if not e:
+            avisos.append(f'sin estado: {x[:90]}')
+        elif e[1] == 'fuera' and not e[2]:
+            avisos.append(f'fuera sin motivo: {x[:90]}')
+    return avisos + [f'falta el vídeo de {v["voz"]}: {v["titulo"][:70]} ({v["id"]})' for v in videos if v['id'] not in m[1]]
+
+
+def cmd_inventario(a, d):
+    """Se pasa antes de construir: comprueba que nada de lo recibido se ha quedado fuera sin decidirlo."""
+    ruta = d.p('noticias', a.fecha.isoformat(), 'fuentes.md')
+    texto = open(ruta, encoding='utf-8').read() if os.path.exists(ruta) else ''
+    videos = leer_json(VOCES, {})
+    videos = videos.get('videos', []) if videos.get('fecha') == a.fecha.isoformat() else []
+    avisos = revisar_inventario(texto, videos)
+    for x in avisos:
+        log(f'AVISO: {x}')
+    log('inventario completo' if not avisos else f'inventario: {len(avisos)} cosas por revisar')
 
 
 BUZON = os.path.join(BUILD, 'buzon.json')
@@ -407,7 +438,7 @@ def validar_sesion(ruta_sesion=SESION, comprobar_audio=True):
                     errores.append(f'item {i}: la canción entraría fuera del audio ({it["pie"]} s)')
                 if 'pie' in it and dur - it['pie'] > voz.SECCION_MAX + 3:
                     errores.append(f'item {i}: la voz tapa la canción {dur - it["pie"]:.0f} s')
-                if not 15 <= dur <= 240:
+                if not 15 <= dur <= MAX_BLOQUE:
                     errores.append(f'item {i}: duración rara ({dur:.0f} s)')
         elif it.get('tipo') == 'cancion':
             if not re.fullmatch(r'[A-Za-z0-9_-]{11}', it.get('id', '')):
@@ -680,7 +711,7 @@ def cmd_mantenimiento(a, d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('comando', choices=['modo', 'preparar', 'buzon', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
+    ap.add_argument('comando', choices=['modo', 'preparar', 'buzon', 'inventario', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
                                         'reservas', 'montar', 'validar', 'cifrar', 'construir', 'publicar', 'activar-contrasena', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())

@@ -220,6 +220,14 @@ class TestFijasYBuzon(unittest.TestCase):
         self.assertNotIn('alt', seleccion.poner_fijas(plan(), [{**f, 'id': 'z' * 11}])[1])
         self.assertEqual(ids(seleccion.poner_fijas(plan(), [{**f, 'bloque': 9, 'id': 'x' * 11}])), list('-ab-c'))
 
+    def test_inventario(self):
+        v = [{'voz': 'Ana', 'titulo': 'Vídeo', 'id': 'a' * 11}]
+        bien = '# F\n## Inventario\n- [contado] vídeo · ' + 'a' * 11 + '\n- [fuera: chiste] X · 123\n\n## Lo esencial\n- otra cosa\n'
+        self.assertEqual(radio.revisar_inventario(bien, v), [])
+        self.assertEqual(len(radio.revisar_inventario('# F\n', v)), 1)
+        mal = '## Inventario\n- [fuera] X · 123\n- X · 456\n'
+        self.assertEqual(len(radio.revisar_inventario(mal, v)), 3)   # sin motivo, sin estado y falta el vídeo
+
     def test_buzon(self):
         def issue(n, titulo, quien='PabloFuertesGarcia', texto='hola'):
             return {'number': n, 'title': titulo, 'user': {'login': quien}, 'body': texto, 'created_at': '2026-12-26T10:00:00Z'}

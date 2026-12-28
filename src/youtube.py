@@ -45,11 +45,11 @@ def disponible(info):
     return info.get('estado') == 200
 
 
-def limpiar_descripcion(texto, maximo=1500):
-    """Lo que cuenta la descripción de un vídeo, sin enlaces, redes ni marcas de tiempo."""
+def limpiar_descripcion(texto, maximo=6000):
+    """Lo que cuenta la descripción de un vídeo, entera, sin enlaces, redes ni índice de capítulos."""
     lineas = [x.strip() for x in (texto or '').splitlines()]
     utiles = [x for x in lineas if x and not re.search(r'https?://|www\.|^#|^\(?\d{1,2}:\d{2}', x)]
-    return ' '.join(utiles)[:maximo]
+    return re.sub(r'\s*Cap[ií]tulos:\s*$', '', ' '.join(utiles))[:maximo]
 
 
 def parsear_rss(xml_texto):

@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.26.0 · 2026-12-28
+- Las descripciones de los vídeos se leen enteras: se cortaban en 1.500 letras y se perdía más de la mitad.
+- `radio.py inventario`: avisa si algo recibido no consta en `fuentes.md` como contado, en breve o fuera con su motivo.
+- Bloques de hasta 330 s (antes, 240), y más plazo para que la voz de Google los lea.
+- RUNBOOK: inventario, repaso final y otra vía para abrir los foros. Nuevo test `test_inventario`.
+
 ## 1.25.0 · 2026-12-26
 - La canción entra justo donde el locutor empieza a presentarla: se transcribe ese trozo de la lectura (`voz.oir_inicio`, faster-whisper
   base) y se busca la frase. El cálculo por letras se equivocaba en 2–4 s cuando casi no hay pausa entre párrafos; queda de reserva.

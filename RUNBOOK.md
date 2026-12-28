@@ -24,6 +24,9 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
 
 ## 1 · Noticias (lo haces tú)
 
+> **Esta radio sustituye a X.** Lo que llega tiene que llegar también a quien escucha: todo se cuenta, se resume en «En breve» o se
+> descarta **con un motivo escrito**. Reglas en `GUIA.md` → «Que no se pierda nada».
+
 1. Lee `../daily-radio-data/noticias/GUIA.md` y `../daily-radio-data/personaje.md` (quién habla y cómo). Son obligatorias.
    Mira también los guiones de los últimos días para no repetir bromas ni entradas.
 2. Busca en la web las noticias de los temas de `perfil.yaml → noticias.bloques` (últimas 24–48 h).
@@ -45,6 +48,8 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
 5. **Lo que comenta la gente** (`noticias.foros`): hazlo **al principio**, junto al paso 2. Entra por las portadas con WebFetch,
    no por el buscador: `https://www.meneame.net/`, `https://news.ycombinator.com/` y la de Forocoches. Elige los hilos con más
    comentarios que encajen con los bloques y **ábrelos** para leer lo que se dice (en Forocoches solo se ven títulos y respuestas).
+   Si WebFetch no abre una de esas direcciones, busca su nombre con WebSearch («meneame portada», «hacker news front page» y el tema del
+   día) y abre el enlace que salga en los resultados.
    Objetivo: un hilo leído por dentro para el tema principal de cada bloque. Cómo leerlos: `GUIA.md` → «Lo que comenta la gente».
    Si una portada falla, un reintento y sigue con las otras. Si algún foro se queda sin leer, dilo en la nota de `registrar`.
    En el bloque 1 va un párrafo con sensación de feed: publicaciones de cuentas públicas, las respuestas, cómo lo lee cada
@@ -65,6 +70,10 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    - **Sección del día** (`noticias.secciones`): si hoy toca una, prepárala según `GUIA.md` → «Secciones sobre una canción».
 7. Escribe los guiones en `../daily-radio-data/noticias/FECHA/bloque-1.txt`, `bloque-2.txt` y `bloque-3.txt`,
    y las fuentes en `fuentes.md`. Respeta longitudes, números en letra y el cierre según el modo.
+   - **Antes de escribir**, el apartado «Inventario» de `fuentes.md`: una línea por cada cosa recibida (cada línea de los correos de X,
+     cada vídeo de `voces`, cada hilo leído). Formato en `GUIA.md`.
+   - **Al acabar**, el repaso final de `GUIA.md`, y luego `python3 src/radio.py inventario --data ../daily-radio-data`. Corrige los AVISO
+     **antes de construir**: después, cada cambio gasta una lectura de voz.
 8. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver la sección 4 · Si algo falla).
 
 ## 2 · Novedades musicales (lo haces tú)
@@ -170,7 +179,7 @@ Usa como autor `-c user.name="Radio Gym" -c user.email="noreply@anthropic.com"`.
 
 Envía un mensaje corto (llega como notificación):
 
-- **ok:** "Onda Corta lista · 9 canciones (2 novedades: X, Y) · noticias: titular 1, titular 2." + enlace
+- **ok:** "Onda Corta lista · 8 canciones (2 novedades: X, Y) · noticias: titular 1, titular 2." + enlace
   https://pablofuertesgarcia.github.io/daily-radio/
 - **parcial / fallo:** qué falló, qué ha quedado publicado y si hace falta que haga algo
   (p. ej. permitir un dominio).
