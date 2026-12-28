@@ -42,6 +42,9 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
    - `python3 src/radio.py voces --data ../daily-radio-data` lista sus vídeos nuevos con su descripción, que dice de qué van. Si da un
      AVISO de canal sin leer, repítelo en un par de minutos.
    - A los que tienen `buscar`, WebSearch en modo `extended` con esas búsquedas, todos los días. Vale lo publicado en sus últimos `dias`.
+   - Si hay `noticias.drive_x`, **empieza por ahí**: con el conector de Google Drive, `search_files` con `parentId = '<carpeta>'` y lee enteros
+     los documentos **creados hoy**. Traen lo publicado en X sin recortar (`GUIA.md` → «Lo que llega de X»). El buscador por texto no los
+     encuentra: usa la carpeta. Si falta alguno, mira otra vez antes de cerrar los guiones y, si sigue sin estar, usa el correo.
    - Si hay `noticias.correo_x`, busca en Gmail con su `consulta` y lee esos correos enteros: traen lo publicado en X (`GUIA.md` → «Lo que
      llega de X»). Si no han llegado, mira otra vez antes de cerrar los guiones; si siguen sin estar, sigue sin ellos y dilo en la nota.
    - Reglas en `noticias/GUIA.md` → «Tus voces». No te lo saltes por falta de tiempo: antes, recorta una noticia secundaria.

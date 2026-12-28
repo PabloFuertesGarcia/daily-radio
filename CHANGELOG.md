@@ -1,5 +1,8 @@
 # Cambios
 
+## 1.26.1 · 2026-12-28
+- RUNBOOK: lo publicado en X llega entero en documentos de Drive (`noticias.drive_x`); el correo queda de reserva.
+
 ## 1.26.0 · 2026-12-28
 - Las descripciones de los vídeos se leen enteras: se cortaban en 1.500 letras y se perdía más de la mitad.
 - `radio.py inventario`: avisa si algo recibido no consta en `fuentes.md` como contado, en breve o fuera con su motivo.
