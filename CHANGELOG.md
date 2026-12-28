@@ -1,5 +1,8 @@
 # Cambios
 
+## 1.26.2 · 2026-12-28
+- RUNBOOK: los documentos de X se leen hasta el final aunque la herramienta los corte, y si hay dos con el mismo nombre vale el último.
+
 ## 1.26.1 · 2026-12-28
 - RUNBOOK: lo publicado en X llega entero en documentos de Drive (`noticias.drive_x`); el correo queda de reserva.
 
