@@ -117,7 +117,7 @@ arranca igualmente desde la precarga. Si falta `titulo`, lo lee de YouTube al so
 
 ## Géneros
 
-Claves usadas en `canciones.json` y `perfil.yaml`: `tech_house`, `melodico`, `afro`, `techno`, `dnb`,
+Claves usadas en `canciones.json` y `perfil.yaml`: `tech_house`, `melodico`, `afro`, `techno`, `dnb`, `funk`,
 `trance`, `lofi`, `reggaeton`, `rap_es`, `pop_es`, `hiphop`, `folk_indie`, `sin_clasificar`.
 La clasificación inicial se hizo por artista (diccionario manual de ~300 artistas) y, si no, por la
 lista donde estaba la canción.
