@@ -81,25 +81,33 @@ python3 src/radio.py modo --data ../daily-radio-data          # imprime: gimnasi
      **antes de construir**: después, cada cambio gasta una lectura de voz.
 8. Si en algún momento no puedes conseguir noticias fiables, no las inventes: sigue sin ellas (ver la sección 4 · Si algo falla).
 
-## 2 · Novedades musicales (lo haces tú)
+## 2 · Novedades musicales (las eliges tú; lo que falte se completa solo)
 
-Objetivo: `perfil.yaml → novedades.por_sesion` canciones publicadas en los últimos
-`antiguedad_max_dias` días que encajen con el perfil.
+Objetivo: `perfil.yaml → novedades.por_sesion` canciones **publicadas de verdad** en los últimos `antiguedad_max_dias` días. La radio le
+tiene que servir para descubrir música, no solo para oír la suya.
 
-1. Busca lanzamientos recientes de `artistas_semilla` y de los sellos de `buscar_en`
-   (p. ej. "CamelPhat new single", "Anjunadeep new release", "HUGEL new single").
-2. Para cada candidata, encuentra el vídeo de YouTube **oficial** (preferible el canal "Artista - Topic"
-   o el del sello). Búscalo con `site:youtube.com` y copia el código de 11 caracteres de la URL.
-3. Asigna su género con las claves de `generos_gimnasio` (tech_house, melodico, afro, techno, dnb).
-4. Escribe `../daily-radio-data/novedades/FECHA.json`:
+1. `python3 src/radio.py lanzamientos --data ../daily-radio-data` lista lo último de los canales oficiales de sus sellos y artistas, con fecha,
+   género, visitas al día y si ya tiene algo de ese artista. Los marcados `DESCANSA` han sonado hace poco: no los uses.
+2. **Una búsqueda** (WebSearch, modo `extended`) de lo que se está pinchando o comentando: «top techno tracks of the week», «Beatport melodic
+   house top», «best new dance tracks this week», «Shazam dance España». Si algo encaja, busca su vídeo oficial en YouTube.
+3. Elige, una para cada hueco `novedad` de la plantilla y con un género que ese hueco admita:
+   - al menos **dos de artistas nuevos** para él;
+   - **una de la que se esté hablando** (sale en listas, la pincha mucha gente, tiene muchas visitas al día), y apunta por qué;
+   - como mucho **una de sus artistas clave**.
+   Nada de sesiones, directos, versiones aceleradas ni vídeos nuevos de canciones viejas. Comprueba que es un lanzamiento, no una reedición.
+4. Escribe `../daily-radio-data/novedades/FECHA.json` en el orden de los huecos:
 
 ```json
-[{"id": "rg6S_mbobuU", "titulo": "Faded", "artista": "HUGEL, A Boogie Wit da Hoodie, Gatano",
-  "genero": "afro", "nota": "Novedad · 11 dic", "motivo": "artista clave, publicada el 11-12"}]
+[{"id": "rg6S_mbobuU", "titulo": "Faded", "artista": "HUGEL, A Boogie Wit da Hoodie, Gatano", "genero": "afro",
+  "fecha": "2026-12-11", "canal": "Make The Girls Dance", "motivo": "por qué esta y por qué se habla de ella"}]
 ```
 
-- `nota` es la etiqueta que ve Pablo (corta). No repitas novedades ya usadas: búscalas en `novedades/`.
-- Si no encuentras nada que encaje, escribe `[]`. Los huecos se rellenan con su biblioteca.
+- `fecha` es la de publicación y **es obligatoria**: sin ella, o si es vieja, la canción se descarta. La etiqueta («Novedad · 11 dic») sale de ahí.
+- Lo que falte lo completa el comando `novedades` con lanzamientos de sus sellos. Si no se puede leer YouTube, escribe `[]`: el hueco se rellena
+  con su biblioteca y la etiqueta dice «De tu música», nunca «Novedad».
+
+**Nueva o suya:** `seleccionar` lo dice al lado de cada canción (`NUEVA`, `YA LA TIENE`, `LA TRAJO LA RADIO`) y cuántas tiene de ese artista. Telmo
+la presenta según eso (`GUIA.md` → «Presentar la canción»).
 
 **Qué suena después de cada bloque.** El locutor presenta la música, así que mira la lista antes de dar los guiones por
 buenos y ajusta el último párrafo de cada bloque. **Ese párrafo es solo la presentación de la canción** (100–190 letras, unos
@@ -184,7 +192,7 @@ Usa como autor `-c user.name="Radio Gym" -c user.email="noreply@anthropic.com"`.
 
 Envía un mensaje corto (llega como notificación):
 
-- **ok:** "Onda Corta lista · 8 canciones (2 novedades: X, Y) · noticias: titular 1, titular 2." + enlace
+- **ok:** "Onda Corta lista · 8 canciones (4 novedades: W, X, Y, Z) · noticias: titular 1, titular 2." + enlace
   https://pablofuertesgarcia.github.io/daily-radio/
 - **parcial / fallo:** qué falló, qué ha quedado publicado y si hace falta que haga algo
   (p. ej. permitir un dominio).

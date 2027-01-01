@@ -446,5 +446,53 @@ class TestConfigWeb(unittest.TestCase):
                          {'youtube': {'client_id': cid, 'lista': 'PLx'}})
         self.assertEqual(config_web({'youtube': {'client_id': cid, 'activo': False}}), {})
 
+
+class TestLanzamientos(unittest.TestCase):
+    HUECOS = [{'tipo': 'novedad', 'generos': ['afro']}, {'tipo': 'novedad', 'generos': ['techno']}]
+
+    def test_solo_canciones_recientes_y_desconocidas(self):
+        import datetime as dt
+        import lanzamientos as L
+        hoy = dt.date(2027, 1, 1)
+        v = lambda i, t, d, **k: {'id': i, 'titulo': t, 'fecha': dt.datetime(2026, 12, d, tzinfo=dt.timezone.utc), 'visitas': 100, **k}
+        videos = [v('a', 'Ana x Leo - Luz [Sello Records]', 20), v('b', 'Best of Sello 2026 - House Mix', 20), v('c', 'Ana - Vieja', 1),
+                  v('d', 'Ana - Corta', 20, corto=True), v('e', 'Ana - La tiene', 20), v('f', 'Ana Live at Sitio - Madrid', 20)]
+        perfil = {'novedades': {'antiguedad_max_dias': 20, 'canales': {'Sello': {'id': 'x', 'genero': 'afro'}, 'Roto': {'id': 'y', 'genero': 'afro'}}}}
+        pool = {'canciones': [{'id': 'e', 'artistas': ['Ana'], 'origen': 'takeout'}]}
+        lista, fallan = L.buscar(perfil, pool, set(), hoy, lambda c: videos if c == 'x' else None)
+        self.assertEqual([c['id'] for c in lista], ['a'])
+        self.assertEqual((lista[0]['artistas'], lista[0]['titulo'], lista[0]['suyas']), (['Ana', 'Leo'], 'Luz', 1))
+        self.assertEqual(fallan, ['Roto'])
+
+    def test_completar_respeta_genero_sello_y_descanso(self):
+        import lanzamientos as L
+        c = lambda i, a, g, s, tipo='sello': {'id': i, 'artistas': [a], 'artista': a, 'titulo': i, 'genero': g, 'canal': s, 'tipo': tipo,
+                                              'fecha': '2026-12-18', 'al_dia': 5}
+        cands = [c('1', 'Cansado', 'afro', 'S1'), c('2', 'Eva', 'afro', 'S2'), c('3', 'Famoso', 'techno', 'F', 'artista'), c('4', 'Iris', 'techno', 'S3')]
+        r = L.completar([], cands, self.HUECOS, {'cansado'}, {'afro': .5, 'techno': .5}, (), 'x')
+        self.assertEqual([n['id'] for n in r], ['2', '4'])
+        self.assertEqual(r[0]['nota'], 'Novedad · 18 dic')
+
+    def test_sin_novedad_no_se_etiqueta_como_novedad(self):
+        import datetime as dt
+        import seleccion as S
+        pool = {'canciones': [{'id': str(i), 'titulo': f'T{i}', 'artistas': [f'A{i}'], 'genero': 'afro', 'origen': 'takeout'} for i in range(6)]}
+        perfil = {'generos_gimnasio': {'afro': 1.0}, 'plantillas': {'gimnasio': [{'tipo': 'novedad', 'generos': ['afro'], 'nota': 'Novedad'}] * 2}}
+        nueva = {'id': 'n', 'titulo': 'N', 'artista': 'Zoe', 'artistas': ['Zoe'], 'genero': 'afro', 'nota': 'Novedad · 18 dic'}
+        plan = S.seleccionar(perfil, pool, {}, [nueva], dt.date(2027, 1, 2), 'gimnasio')
+        self.assertEqual([(p['nota'], p['conocida']) for p in plan], [('Novedad · 18 dic', False), ('De tu música', True)])
+
+    def test_el_artista_descansa(self):
+        import datetime as dt
+        import seleccion as S
+        pool = {'canciones': [{'id': str(i), 'titulo': f'T{i}', 'artistas': ['Louie' if i < 20 else 'Otra'], 'genero': 'afro', 'origen': 'takeout'}
+                              for i in range(21)]}
+        perfil = {'generos_gimnasio': {'afro': 1.0}, 'descanso_artista_dias': 10, 'plantillas': {'gimnasio': [{'tipo': 'cancion', 'generos': ['afro']}]}}
+        hist = {'sesiones': [{'fecha': '2026-12-30', 'canciones': [{'id': '0', 'genero': 'afro'}]}]}
+        for dia in range(1, 9):
+            plan = S.seleccionar(perfil, pool, hist, [], dt.date(2027, 1, dia), 'gimnasio')
+            self.assertEqual(plan[0]['artista'], 'Otra')
+
+
 if __name__ == '__main__':
     unittest.main()

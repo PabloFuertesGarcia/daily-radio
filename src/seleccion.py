@@ -8,14 +8,18 @@ Reglas (todas configurables en data/perfil.yaml):
 - Dentro del género, más probabilidad para: artistas clave, artistas de tus favoritas y
   canciones de listas activas. Nunca se repite una canción en `no_repetir_dias` días ni un
   artista dos veces en la misma sesión.
-- Los huecos de tipo `novedad` usan las novedades verificadas del día; si no hay, se rellenan
-  como un hueco normal.
+- Un artista descansa `descanso_artista_dias` días después de sonar.
+- Los huecos de tipo `novedad` usan las novedades verificadas del día que encajan por género; si no hay, se
+  rellenan con su biblioteca y se dice: la etiqueta pasa a ser «De tu música».
+- Cada canción lleva `conocida` si es de su biblioteca, para que el locutor no la presente como nueva.
 - La semilla es la fecha: el mismo día y los mismos datos dan siempre la misma sesión.
 """
 import datetime as dt
 import random
 import re
 from collections import Counter
+
+from lanzamientos import repartir
 
 RUIDO = re.compile(r'\s*[\(\[](official|oficial|video|audio|visuali[sz]er|lyric|music video|videoclip|hq|hd)[^\)\]]*[\)\]]', re.I)
 
@@ -45,6 +49,18 @@ def _reciente(historial, fecha, dias):
     return ids, generos
 
 
+def artistas_en_descanso(historial, pool, fecha, dias):
+    """Artistas (en minúsculas) que han sonado en los últimos `dias` días."""
+    por_id = {c['id']: c for c in pool['canciones']}
+    ids, _ = _reciente(historial, fecha, dias)
+    return {a.lower() for i in ids if i in por_id for a in por_id[i].get('artistas', [])}
+
+
+def es_suya(c):
+    """True si la canción salió de sus listas o de su historial, no de la propia radio."""
+    return c.get('origen') not in ('novedad', 'fija')
+
+
 def seleccionar(perfil, pool, historial, novedades, fecha, modo, favoritas=None):
     rng = random.Random(f'{fecha.isoformat()}-{modo}')
     pesos = perfil['generos_gimnasio']
@@ -65,6 +81,7 @@ def seleccionar(perfil, pool, historial, novedades, fecha, modo, favoritas=None)
         por_genero.setdefault(c['genero'], []).append(c)
 
     usados_ids, usados_art = set(), set()
+    descansan = artistas_en_descanso(historial, pool, fecha, perfil.get('descanso_artista_dias', 0))
 
     def puntuacion(c):
         p = 1.0
@@ -97,25 +114,30 @@ def seleccionar(perfil, pool, historial, novedades, fecha, modo, favoritas=None)
                  and not ({a.lower() for a in c.get('artistas', [])} & usados_art)]
         if not cands:
             return None
+        cands = [c for c in cands if not ({a.lower() for a in c.get('artistas', [])} & descansan)] or cands
         return rng.choices(cands, weights=[puntuacion(c) for c in cands])[0]
 
     def item_de(c, nota, genero):
         return {'tipo': 'cancion', 'id': c['id'], 'titulo': limpiar_titulo(c.get('titulo'), c.get('artistas')),
                 'artista': nombre_artistas(c.get('artistas')), 'genero': genero, 'nota': nota,
-                'origen': c.get('origen', 'biblioteca')}
+                'origen': c.get('origen', 'biblioteca'), 'conocida': es_suya(c)}
 
     plan = []
-    cola_nov = [n for n in (novedades or []) if n['id'] not in recientes]
+    huecos_nov = [h for h in perfil['plantillas'][modo] if h['tipo'] == 'novedad']
+    puestas = repartir([n for n in (novedades or []) if n['id'] not in recientes], huecos_nov)
+    for n in puestas.values():                     # sus artistas no se repiten en los demás huecos
+        usados_ids.add(n['id'])
+        usados_art.update(a.lower() for a in n.get('artistas', []))
+    nov_i = -1
     for hueco in perfil['plantillas'][modo]:
         if hueco['tipo'] == 'noticias':
             plan.append(dict(hueco))
             continue
-        if hueco['tipo'] == 'novedad' and cola_nov:
-            n = cola_nov.pop(0)
-            usados_ids.add(n['id'])
-            usados_art.update(a.lower() for a in n.get('artistas', []))
+        nov_i += hueco['tipo'] == 'novedad'
+        if hueco['tipo'] == 'novedad' and nov_i in puestas:
+            n = puestas[nov_i]
             it = item_de(n, n.get('nota') or 'Novedad', n.get('genero'))
-            it['origen'] = 'novedad'
+            it.update(origen='novedad', conocida=False, artista=n.get('artista') or it['artista'])
             plan.append(it)
             continue
         g = elegir_genero(hueco.get('generos') or list(pesos))
@@ -124,7 +146,8 @@ def seleccionar(perfil, pool, historial, novedades, fecha, modo, favoritas=None)
             continue
         usados_ids.add(c['id'])
         usados_art.update(a.lower() for a in c.get('artistas', []))
-        it = item_de(c, hueco.get('nota') or 'De tus listas', g)
+        nota = 'De tu música' if hueco['tipo'] == 'novedad' else hueco.get('nota') or 'De tus listas'
+        it = item_de(c, nota, g)
         alt = elegir_cancion(g, excluir={c['id']})
         if alt:
             it['alt'] = alt['id']
@@ -140,7 +163,7 @@ def poner_fijas(plan, fijas):
         if i is None or i >= len(plan) or plan[i]['tipo'] == 'noticias':
             continue
         nueva = {'tipo': 'cancion', 'id': f['id'], 'titulo': f['titulo'], 'artista': f['artista'], 'genero': f.get('genero'),
-                 'nota': f.get('nota') or 'Elegida para hoy', 'origen': 'fija'}
+                 'nota': f.get('nota') or 'Elegida para hoy', 'origen': 'fija', 'conocida': bool(f.get('conocida'))}
         ya = next((k for k, p in enumerate(plan) if p.get('id') == f['id']), None)
         if ya is not None and ya != i:             # ya salía en otro hueco: se cambian de sitio
             plan[ya] = plan[i]
@@ -165,6 +188,9 @@ def reemplazar(plan, i, perfil, pool, historial, fecha, modo, favoritas, no_vali
     plan[i].update({'id': c['id'], 'titulo': limpiar_titulo(c.get('titulo'), c.get('artistas')),
                     'artista': nombre_artistas(c.get('artistas'))})
     plan[i].pop('alt', None)
+    plan[i].update(origen=c.get('origen', 'biblioteca'), conocida=es_suya(c))
+    if 'novedad' in plan[i].get('nota', '').lower():
+        plan[i]['nota'] = 'De tu música'
     return True
 
 
@@ -198,6 +224,7 @@ def reservas(plan, perfil, pool, historial, fecha, modo, favoritas=None, n=3, ex
     arts_plan = {a.strip().lower() for p in plan if p['tipo'] != 'noticias'
                  for a in p.get('artista', '').replace(' & ', ',').split(',') if a.strip()}
     salida, arts_res = {}, set()
+    descansan = artistas_en_descanso(historial, pool, fecha, perfil.get('descanso_artista_dias', 0))
     for i, p in enumerate(plan):
         if p['tipo'] == 'noticias':
             continue
@@ -205,6 +232,8 @@ def reservas(plan, perfil, pool, historial, fecha, modo, favoritas=None, n=3, ex
         cands = [c for c in pool['canciones'] if c.get('genero') in generos and c.get('estado', 200) == 200
                  and c['id'] not in usados and c['id'] not in recientes
                  and not ({a.lower() for a in c.get('artistas', [])} & (arts_plan | arts_res))]
+        frescas = [c for c in cands if not ({a.lower() for a in c.get('artistas', [])} & descansan)]
+        cands = frescas if len(frescas) >= n else cands
         elegidas = []
         while cands and len(elegidas) < n:
             c = rng.choices(cands, weights=[puntuacion(x) for x in cands])[0]

@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.27.0 · 2027-01-01
+- `radio.py lanzamientos`: lee el RSS de los canales oficiales de sellos y artistas (`novedades.canales`) y lista lo publicado, con fecha y visitas.
+- `novedades` exige la fecha de publicación, descarta lo viejo y completa los huecos libres con lanzamientos de los sellos.
+- Arreglado: un hueco de novedad sin novedad se rellenaba con la biblioteca y conservaba la etiqueta «Novedad». Ahora dice «De tu música».
+- Cada novedad va a un hueco que admite su género. Antes se colocaban por orden.
+- `descanso_artista_dias`: un artista no vuelve hasta pasados esos días. También vale para las reservas de «Otra».
+- `seleccionar` dice si cada canción es nueva o ya es suya, para presentarla bien. Tests nuevos.
+
 ## 1.26.2 · 2026-12-28
 - RUNBOOK: los documentos de X se leen hasta el final aunque la herramienta los corte, y si hay dos con el mismo nombre vale el último.
 

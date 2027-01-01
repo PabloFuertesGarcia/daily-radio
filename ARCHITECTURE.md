@@ -13,7 +13,7 @@
   └─ [código]    radio.py construir
         preparar      voces de reserva: Supertonic 3 y davefx (HF) + música de fondo (determinista; `voz.fondo`: etereo o noche) → .cache/
         favoritas     issues "Favoritas" del repo privado → favoritas.json (y las cierra)
-        novedades     verifica en YouTube (oEmbed) → añade a canciones.json
+        novedades     exige fecha, completa huecos con lanzamientos.py (RSS de sellos), verifica en YouTube (oEmbed) → canciones.json
         seleccionar   plantilla + pesos + historial + favoritas → .build/plan.json
                       verifica cada vídeo y sustituye los caídos
                       + 3 reservas por canción para el botón «Otra» (mismo género, verificadas)

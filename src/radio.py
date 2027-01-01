@@ -8,7 +8,7 @@ Uso típico (lo hace la tarea diaria siguiendo RUNBOOK.md):
     python3 src/radio.py construir --data ../daily-radio-data       # todo lo demás, con validación
     python3 src/radio.py registrar --data ../daily-radio-data --estado ok
 
-Subcomandos sueltos: preparar, buzon, inventario, favoritas, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
+Subcomandos sueltos: preparar, buzon, inventario, favoritas, lanzamientos, novedades, voces, seleccionar, reservas, noticias, montar, validar, cifrar,
 registrar, mantenimiento. `construir` termina cifrando: en la carpeta web solo quedan sesion.enc y
 audio/*.bin (la copia legible queda en .build/publicada/). `--fecha AAAA-MM-DD` vale para todos (por defecto, hoy en Madrid).
 """
@@ -208,15 +208,67 @@ def leer_fijas(a, d):
     return ok
 
 
+def buscar_lanzamientos(a, d):
+    """Candidatas recientes de los canales del perfil, sin las que ya tiene o ya han sonado."""
+    import glob
+    import lanzamientos
+    import youtube
+    usados = {n['id'] for f in glob.glob(d.p('novedades', '*.json')) if not f.endswith(f'{a.fecha}.json') for n in leer_json(f, [])}
+    lista, fallan = lanzamientos.buscar(d.perfil, d.pool, usados, a.fecha, lambda c: youtube.ultimos_videos(c, reintentos=5))
+    if fallan:
+        log(f'AVISO: canales sin leer: {", ".join(fallan)}')
+    return lista
+
+
+def cmd_lanzamientos(a, d):
+    """Lista lo último de sus sellos y artistas: género, fecha, visitas al día y si ya tiene algo de ese artista."""
+    import seleccion
+    descansan = seleccion.artistas_en_descanso(d.historial, d.pool, a.fecha, d.perfil.get('descanso_artista_dias', 0))
+    lista = buscar_lanzamientos(a, d)
+    for c in lista:
+        quien = f'tiene {c["suyas"]} suyas' if c['suyas'] else 'artista nuevo'
+        pausa = ' · DESCANSA' if {x.lower() for x in c['artistas']} & descansan else ''
+        print(f'{c["id"]}  {c["fecha"]}  {c["genero"] or "?":10s} {c["al_dia"]:>6}/día  {c["canal"]}: {c["artista"]} – {c["titulo"]}  ({quien}{pausa})')
+    log(f'{len(lista)} lanzamientos de los últimos {d.perfil["novedades"].get("antiguedad_max_dias", 60)} días')
+
+
+def completar_novedades(a, d, lista):
+    """Quita las novedades viejas o de artistas que descansan y rellena los huecos libres con lanzamientos de sus sellos."""
+    import lanzamientos
+    import seleccion
+    modo = a.modo or modo_del_dia(d.perfil, a.fecha)
+    huecos = [h for h in d.perfil['plantillas'].get(modo, []) if h['tipo'] == 'novedad']
+    limite = a.fecha - dt.timedelta(days=d.perfil['novedades'].get('antiguedad_max_dias', 60))
+    descansan = seleccion.artistas_en_descanso(d.historial, d.pool, a.fecha, d.perfil.get('descanso_artista_dias', 0))
+    buenas = []
+    for n in lista:
+        n.setdefault('artistas', lanzamientos.lista_artistas(n.get('artista', '')))
+        if not n.get('fecha'):
+            log(f'AVISO: novedad sin «fecha» de publicación, no se usa: {n.get("titulo")}')
+        elif dt.date.fromisoformat(n['fecha']) < limite:
+            log(f'AVISO: no es novedad, salió el {n["fecha"]}: {n.get("titulo")}')
+        else:
+            buenas.append({**n, 'nota': n.get('nota') or lanzamientos.etiqueta(n['fecha'])})
+    if len(lanzamientos.repartir(buenas, huecos)) < len(huecos) and (d.perfil['novedades'].get('canales')):
+        antes = len(buenas)
+        ultimos = [leer_json(d.p('novedades', f'{a.fecha - dt.timedelta(days=k)}.json'), []) for k in (1, 2)]
+        buenas = lanzamientos.completar(buenas, buscar_lanzamientos(a, d), huecos, descansan, d.perfil['generos_gimnasio'],
+                                        {n.get('canal') for dia in ultimos for n in dia}, a.fecha.isoformat())
+        for n in buenas[antes:]:
+            log(f'novedad automática: {n["artista"]} – {n["titulo"]} ({n["canal"]}, {n["fecha"]}, {n["genero"]})')
+    return buenas
+
+
 def cmd_novedades(a, d):
     """Verifica data/novedades/FECHA.json (lo escribe la tarea) y añade las válidas a la bolsa."""
     import youtube
     ruta = d.p('novedades', f'{a.fecha}.json')
-    lista = leer_json(ruta, [])
+    lista = completar_novedades(a, d, leer_json(ruta, []))
     if not lista:
         log('no hay novedades para hoy')
         escribir_json(NOV_OK, [])
         return
+    escribir_json(ruta, lista)
     info = youtube.consultar_varios([n['id'] for n in lista])
     pesos = d.perfil['generos_gimnasio']
     ok, por_id = [], {c['id']: c for c in d.pool['canciones']}
@@ -276,7 +328,25 @@ def cmd_seleccionar(a, d):
     plan = anadir_reservas(plan, d, a.fecha, modo)
     escribir_json(PLAN, {'fecha': a.fecha.isoformat(), 'modo': modo, 'items': plan})
     for p in plan:
-        log(f"{p['tipo']:9s} {p.get('bloque', '')}{p.get('genero', '') or ''}  {p.get('artista', '')} – {p.get('titulo', '')}")
+        log(f"{p['tipo']:9s} {p.get('bloque', '')}{p.get('genero', '') or ''}  {p.get('artista', '')} – {p.get('titulo', '')}"
+            + ('' if p['tipo'] == 'noticias' else f"  [{de_quien_es(p, d, novedades)}]"))
+
+
+def de_quien_es(p, d, novedades):
+    """Para el locutor: si la canción ya es suya o es un descubrimiento, y qué tiene de ese artista."""
+    import seleccion
+    c = next((x for x in d.pool['canciones'] if x['id'] == p['id']), {})
+    arts = {x.lower() for x in c.get('artistas', [])}
+    suyas = sum(1 for x in d.pool['canciones'] if x['id'] != p['id'] and seleccion.es_suya(x)
+                and arts & {y.lower() for y in x.get('artistas', [])})
+    otras = f'tiene {suyas} más de este artista' if suyas else 'no tiene nada más de este artista'
+    n = next((x for x in novedades or [] if x['id'] == p['id']), None)
+    if n:
+        return f'NUEVA · publicada el {n.get("fecha", "?")}{" en " + n["canal"] if n.get("canal") else ""} · {otras}'
+    if c and seleccion.es_suya(c):
+        listas = f' · en su lista «{c["listas"][0]}»' if c.get('listas') else ''
+        return f'YA LA TIENE{listas} · {otras}'
+    return f'LA TRAJO LA RADIO · {otras}'
 
 
 RESERVAS_POR_CANCION = 3
@@ -711,7 +781,7 @@ def cmd_mantenimiento(a, d):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('comando', choices=['modo', 'preparar', 'buzon', 'inventario', 'favoritas', 'novedades', 'voces', 'seleccionar', 'noticias',
+    ap.add_argument('comando', choices=['modo', 'preparar', 'buzon', 'inventario', 'favoritas', 'lanzamientos', 'novedades', 'voces', 'seleccionar', 'noticias',
                                         'reservas', 'montar', 'validar', 'cifrar', 'construir', 'publicar', 'activar-contrasena', 'registrar', 'mantenimiento'])
     ap.add_argument('--data', default=os.path.join(os.path.dirname(RAIZ_WEB), 'daily-radio-data'))
     ap.add_argument('--fecha', type=comun.parse_fecha, default=comun.hoy())

@@ -53,7 +53,7 @@ def limpiar_descripcion(texto, maximo=6000):
 
 
 def parsear_rss(xml_texto):
-    """Lee el RSS público de un canal y devuelve [{id, titulo, fecha (datetime con zona), descripcion}]."""
+    """Lee el RSS público de un canal y devuelve [{id, titulo, fecha (con zona), descripcion, visitas, corto}]."""
     import datetime as dt
     import xml.etree.ElementTree as ET
     ns = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/schemas/2015',
@@ -62,9 +62,12 @@ def parsear_rss(xml_texto):
     salida = []
     for e in raiz.findall('a:entry', ns):
         vid, titulo, pub = e.findtext('yt:videoId', '', ns), e.findtext('a:title', '', ns), e.findtext('a:published', '', ns)
+        est, enlace = e.find('.//m:statistics', ns), e.find('a:link', ns)
         if vid and pub:
             salida.append({'id': vid, 'titulo': titulo.strip(), 'fecha': dt.datetime.fromisoformat(pub),
-                           'descripcion': limpiar_descripcion(e.findtext('.//m:description', '', ns))})
+                           'descripcion': limpiar_descripcion(e.findtext('.//m:description', '', ns)),
+                           'visitas': int(est.get('views') or 0) if est is not None else 0,
+                           'corto': enlace is not None and '/shorts/' in (enlace.get('href') or '')})
     return salida
 
 
